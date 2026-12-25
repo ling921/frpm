@@ -1,11 +1,11 @@
 using Frpm.Domain.Entities;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Frpm.Data;
 
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
+public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
+    public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<ProviderAccount> ProviderAccounts => Set<ProviderAccount>();
     public DbSet<Tunnel> Tunnels => Set<Tunnel>();
     public DbSet<TunnelRun> TunnelRuns => Set<TunnelRun>();
@@ -15,6 +15,25 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<UserAccount>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(128);
+            entity.Property(x => x.UserName).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.NormalizedUserName).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.SessionVersion).HasDefaultValue(1);
+            entity.Property(x => x.ThemeMode).HasMaxLength(10).HasDefaultValue("auto");
+            entity.Property(x => x.ThemePrimaryColor).HasMaxLength(7).HasDefaultValue("#4f46e5");
+            entity.Property(x => x.ThemeSecondaryColor).HasMaxLength(7).HasDefaultValue("#52606d");
+            entity.Property(x => x.ThemeDarkPrimaryColor).HasMaxLength(7).HasDefaultValue("#6366f1");
+            entity.Property(x => x.ThemeDarkSecondaryColor).HasMaxLength(7).HasDefaultValue("#a1a1aa");
+            entity.Property(x => x.UpdatedAt).HasConversion(
+                value => value.UtcDateTime,
+                value => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)));
+
+            entity.HasIndex(x => x.NormalizedUserName).IsUnique();
+        });
 
         builder.Entity<ProviderAccount>(entity =>
         {
@@ -77,15 +96,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.Property(x => x.Architecture).HasMaxLength(30);
             entity.Property(x => x.FrameworkDescription).HasMaxLength(100);
             entity.Property(x => x.ApplicationVersion).HasMaxLength(100);
-        });
-
-        builder.Entity<ApplicationUser>(entity =>
-        {
-            entity.Property(x => x.ThemeMode).HasMaxLength(10).HasDefaultValue("auto");
-            entity.Property(x => x.ThemePrimaryColor).HasMaxLength(7).HasDefaultValue("#5468ff");
-            entity.Property(x => x.ThemeSecondaryColor).HasMaxLength(7).HasDefaultValue("#52606d");
-            entity.Property(x => x.ThemeDarkPrimaryColor).HasMaxLength(7).HasDefaultValue("#8b9cff");
-            entity.Property(x => x.ThemeDarkSecondaryColor).HasMaxLength(7).HasDefaultValue("#a8b3cf");
         });
     }
 }

@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using FluentAvalonia.Styling;
+using Frpm.Abstractions.Services;
 using Frpm.Application;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +20,7 @@ internal sealed class DesktopApplication : Avalonia.Application
     private bool _exiting;
     private bool _supportsTray;
     private bool _initialized;
-    internal static Color AccentColor { get; private set; } = Color.Parse("#5468FF");
+    internal static Color AccentColor { get; private set; } = Color.Parse("#4F46E5");
 
     public override void Initialize()
     {
@@ -29,41 +31,96 @@ internal sealed class DesktopApplication : Avalonia.Application
             UseSystemFontOnWindows = true
         };
         _fluentTheme.CustomAccentColor = AccentColor;
-        SetPalette(ThemeVariant.Light, "#5468FF", "#F3F3F3");
-        SetPalette(ThemeVariant.Dark, "#8B9CFF", "#202020");
+        ApplyThemeResources(this, "#4F46E5", "#6366F1");
         Styles.Add(_fluentTheme);
-    }
-
-    internal static void SetAccent(string accent)
-    {
-        AccentColor = Color.Parse(accent);
-        if (_fluentTheme is not null) _fluentTheme.CustomAccentColor = AccentColor;
-    }
-
-    internal static void SetPalette(ThemeVariant variant, string accent, string region)
-    {
-        if (Current is not { } app) return;
-        var accentColor = Color.Parse(accent);
-        var light = variant == ThemeVariant.Light;
-        var secondaryText = light ? "#5D5D5D" : "#C5C5C5";
-        var divider = light ? "#E5E5E5" : "#383838";
-
-        app.Resources.ThemeDictionaries[variant] = new ResourceDictionary
+        Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
         {
-            ["FrpmPrimaryBrush"] = new SolidColorBrush(accentColor),
-            ["FrpmWindowBackgroundBrush"] = new SolidColorBrush(Color.Parse(region)),
-            ["FrpmDividerBrush"] = new SolidColorBrush(Color.Parse(divider)),
-            ["FrpmCardBrush"] = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#2A2A2A")),
-            ["FrpmSubtleFillBrush"] = new SolidColorBrush(Color.Parse(light ? "#F2F2F2" : "#333333")),
-            ["FrpmSecondaryTextBrush"] = new SolidColorBrush(Color.Parse(secondaryText))
+            Source = new Uri("avares://Frpm.Desktop/Themes/ModernTheme.axaml")
+        });
+    }
+
+    internal static void ApplyThemeResources(Avalonia.Application app, string lightAccentHex, string darkAccentHex)
+    {
+        var lightAccent = TryParseColor(lightAccentHex, Color.Parse("#4F46E5"));
+        var darkAccent = TryParseColor(darkAccentHex, Color.Parse("#6366F1"));
+        AccentColor = lightAccent;
+        if (_fluentTheme is not null) _fluentTheme.CustomAccentColor = lightAccent;
+
+        app.Resources.ThemeDictionaries[ThemeVariant.Light] = BuildPalette(
+            canvas: "#FAFAFA",
+            surface: "#FFFFFF",
+            subtle: "#F4F4F5",
+            border: "#E4E4E7",
+            ink: "#09090B",
+            secondaryInk: "#52525B",
+            muted: "#71717A",
+            accent: lightAccent);
+
+        app.Resources.ThemeDictionaries[ThemeVariant.Dark] = BuildPalette(
+            canvas: "#09090B",
+            surface: "#111113",
+            subtle: "#18181B",
+            border: "#27272A",
+            ink: "#FAFAFA",
+            secondaryInk: "#A1A1AA",
+            muted: "#71717A",
+            accent: darkAccent);
+    }
+
+    internal static void SetAccent(string lightAccentHex, string darkAccentHex)
+    {
+        if (Current is { } app)
+        {
+            ApplyThemeResources(app, lightAccentHex, darkAccentHex);
+        }
+    }
+
+    private static ResourceDictionary BuildPalette(
+        string canvas,
+        string surface,
+        string subtle,
+        string border,
+        string ink,
+        string secondaryInk,
+        string muted,
+        Color accent)
+    {
+        var accentSoft = Color.FromArgb(28, accent.R, accent.G, accent.B);
+        return new ResourceDictionary
+        {
+            ["FrpmCanvasBrush"] = new SolidColorBrush(Color.Parse(canvas)),
+            ["FrpmSurfaceBrush"] = new SolidColorBrush(Color.Parse(surface)),
+            ["FrpmSubtleBrush"] = new SolidColorBrush(Color.Parse(subtle)),
+            ["FrpmBorderBrush"] = new SolidColorBrush(Color.Parse(border)),
+            ["FrpmInkBrush"] = new SolidColorBrush(Color.Parse(ink)),
+            ["FrpmSecondaryInkBrush"] = new SolidColorBrush(Color.Parse(secondaryInk)),
+            ["FrpmMutedBrush"] = new SolidColorBrush(Color.Parse(muted)),
+            ["FrpmAccentBrush"] = new SolidColorBrush(accent),
+            ["FrpmAccentSoftBrush"] = new SolidColorBrush(accentSoft),
+            ["FrpmRunningBrush"] = new SolidColorBrush(Color.Parse("#16A34A")),
+            ["FrpmWarningBrush"] = new SolidColorBrush(Color.Parse("#D97706")),
+            ["FrpmDangerBrush"] = new SolidColorBrush(Color.Parse("#DC2626")),
+            // Legacy aliases for dialogs
+            ["FrpmPrimaryBrush"] = new SolidColorBrush(accent),
+            ["FrpmWindowBackgroundBrush"] = new SolidColorBrush(Color.Parse(canvas)),
+            ["FrpmDividerBrush"] = new SolidColorBrush(Color.Parse(border)),
+            ["FrpmCardBrush"] = new SolidColorBrush(Color.Parse(surface)),
+            ["FrpmSubtleFillBrush"] = new SolidColorBrush(Color.Parse(subtle)),
+            ["FrpmSecondaryTextBrush"] = new SolidColorBrush(Color.Parse(muted))
         };
+    }
+
+    private static Color TryParseColor(string? hex, Color fallback)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return fallback;
+        try { return Color.Parse(hex); } catch { return fallback; }
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var workspace = Program.Runtime.Services.GetRequiredService<FrpmWorkspace>();
+            var workspace = Program.Runtime.Services.GetRequiredService<IFrpmWorkspace>();
             var oauth = Program.Runtime.Services.GetRequiredService<DesktopOAuthFlow>();
             _window = new MainWindow(workspace, oauth, Program.DataDirectory, ExitAsync);
             desktop.MainWindow = _window;
@@ -71,8 +128,6 @@ internal sealed class DesktopApplication : Avalonia.Application
             _window.TrayAvailable = _supportsTray;
             desktop.Startup += (_, _) =>
             {
-                // Startup fires before Avalonia shows MainWindow. Clearing it here leaves the
-                // process and tray running without creating a visible or taskbar window.
                 if (Program.StartHidden) desktop.MainWindow = null;
             };
             var menu = new NativeMenu();
@@ -83,10 +138,9 @@ internal sealed class DesktopApplication : Avalonia.Application
             menu.Items.Add(MenuItem("打开日志文件夹", () => { DesktopShell.OpenDirectory(Path.Combine(Program.DataDirectory, "logs")); return Task.CompletedTask; }));
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(MenuItem("退出 FRPM", ExitAsync));
-            _tray = new TrayIcon { Icon = DesktopShell.Icon(), ToolTipText = "FRPM · 内网穿透管理", Menu = menu };
+            _tray = new TrayIcon { Icon = DesktopShell.Icon(), ToolTipText = "FRPM · 内网穿透控制台", Menu = menu };
             _tray.Clicked += (_, _) => ShowWindow();
             TrayIcon.SetIcons(this, new TrayIcons { _tray });
-            // OS logoff/shutdown requests must stop the host rather than hide a window.
             desktop.ShutdownRequested += (_, args) => { args.Cancel = true; _ = ExitAsync(); };
             Program.Instance.Listen(() => Dispatcher.UIThread.Post(ShowWindow),
                 () => Dispatcher.UIThread.Post(() => _ = ExitAsync()));

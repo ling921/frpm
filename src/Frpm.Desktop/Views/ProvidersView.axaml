@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Frpm.Desktop.ViewModels"
+             x:Class="Frpm.Desktop.Views.ProvidersView"
+             x:DataType="vm:ProvidersViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Text="供应商账号" Classes="pageTitle" />
+          <TextBlock Text="管理 SakuraFrp、LoliaFrp 与 ME Frp 凭据、配额及远端同步" Classes="pageSubtitle" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="+ 添加账号" Classes="primary" Command="{Binding AddAccountCommand}" />
+      </Grid>
+
+      <Border Classes="card" IsVisible="{Binding IsEmpty}" Padding="32">
+        <StackPanel Spacing="8" HorizontalAlignment="Center">
+          <TextBlock Text="尚未配置供应商账号" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+          <TextBlock Text="添加账号后，FRPM 将自动同步节点与隧道列表。" Classes="muted" HorizontalAlignment="Center" />
+          <Button Content="添加第一个账号" Classes="primary" HorizontalAlignment="Center" Margin="0,6,0,0"
+                  Command="{Binding AddAccountCommand}" />
+        </StackPanel>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Accounts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ProviderAccountCardViewModel">
+            <Border Classes="card" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource FrpmInkBrush}" />
+                    <Border Classes="pill">
+                      <TextBlock Text="{Binding ProviderLabel}" FontSize="11" Foreground="{DynamicResource FrpmAccentBrush}" />
+                    </Border>
+                    <Border Classes="pill" IsVisible="{Binding HasRole}">
+                      <TextBlock Text="{Binding UserRole}" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+                    </Border>
+                    <TextBlock Text="{Binding TunnelCountText}" Classes="muted" VerticalAlignment="Center" />
+                  </StackPanel>
+
+                  <StackPanel Spacing="3" MaxWidth="420" HorizontalAlignment="Left" IsVisible="{Binding HasQuota}">
+                    <Grid ColumnDefinitions="*,Auto" Width="360">
+                      <TextBlock Text="流量配额" Classes="muted" FontSize="11" />
+                      <TextBlock Grid.Column="1" Text="{Binding QuotaText}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding QuotaPercent}" Height="5" Width="360" />
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Text="{Binding LastSyncText}" Classes="muted" FontSize="12" />
+                    <TextBlock Text="{Binding BandwidthText}" Classes="muted" FontSize="12" IsVisible="{Binding HasBandwidth}" />
+                  </StackPanel>
+
+                  <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource FrpmDangerBrush}" FontSize="12"
+                             TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Content="同步" Classes="secondary"
+                          Command="{ReflectionBinding $parent[UserControl].DataContext.SyncAccountCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Content="编辑" Classes="ghost"
+                          Command="{ReflectionBinding $parent[UserControl].DataContext.EditAccountCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Content="删除" Classes="danger"
+                          Command="{ReflectionBinding $parent[UserControl].DataContext.DeleteAccountCommand}"
+                          CommandParameter="{Binding}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

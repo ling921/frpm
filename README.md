@@ -1,6 +1,6 @@
 # FRPM
 
-FRPM 用于集中管理第三方 FRP 服务。Windows、Linux 桌面版使用 Avalonia 原生界面；Docker 版提供 Blazor Web 控制台。两种界面复用公共业务逻辑，可以管理多个供应商账号、创建和运行隧道、切换 CLI 版本并查看日志。
+FRPM 用于集中管理第三方 FRP 服务。Windows、Linux 桌面版使用 Avalonia MVVM 原生界面；Docker 版提供基于 React + Tailwind CSS 的现代 Web 控制台与轻量 ASP.NET Core REST API。两种界面共享统一极简现代设计语言与公共业务逻辑，可以管理多个供应商账号、创建和运行隧道、切换 CLI 版本并查看实时日志。
 
 目前支持：
 
@@ -20,7 +20,7 @@ FRPM 用于集中管理第三方 FRP 服务。Windows、Linux 桌面版使用 Av
 
 ## 致谢与版权
 
-桌面界面采用 [Avalonia](https://avaloniaui.net/)，Docker Web 界面采用 [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) 和 [MudBlazor](https://mudblazor.com/)。
+桌面界面采用 [Avalonia](https://avaloniaui.net/)，Docker Web 界面采用 [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) 与 React + Tailwind CSS。
 
 Copyright © 2026 FRPM Contributors。项目源码、问题反馈和发布记录均可在 [GitHub](https://github.com/ling921/frpm) 查看。
 
@@ -213,22 +213,22 @@ host.docker.internal
 
 ## 本地运行
 
-需要安装 .NET 10 SDK：
+需要安装 .NET 11 SDK（如需开发 Web 前端还需 Node.js 22+）：
 
 ```bash
 dotnet restore Frpm.slnx
 dotnet run --project src/Frpm.Desktop/Frpm.Desktop.csproj
 ```
 
-桌面开发入口是 `src/Frpm.Desktop`。如需开发 Docker Web 界面，运行 `dotnet run --project src/Frpm/Frpm.csproj`。
+桌面开发入口是 `src/Frpm.Desktop`。如需开发 Docker Web 界面，可运行 `dotnet run --project src/Frpm/Frpm.csproj`，并在 `src/Frpm.Web` 下运行 `npm install && npm run dev` 启动前端热更新。
 
 | 项目 | 职责 |
 | --- | --- |
 | `Frpm.Application` | 公共业务入口、数据库初始化、桌面 OAuth 回调与数据导入；桌面和 Web 主机共同引用。 |
 | `Frpm.Infrastructure` | 供应商适配、加密凭据、SQLite、CLI 安装、同步和隧道进程管理。 |
 | `Frpm.Abstractions` / `Frpm.Domain` | 公共模型、接口和领域类型；不依赖界面。 |
-| `Frpm.Desktop` | Windows / Linux Avalonia 原生界面与托盘。 |
-| `Frpm` / `Frpm.Client` | Docker 使用的 ASP.NET Core / Blazor 界面。 |
+| `Frpm.Desktop` | Windows / Linux Avalonia MVVM 原生界面与托盘。 |
+| `Frpm` / `Frpm.Web` | Docker 使用的 ASP.NET Core REST API 与 React 现代 Web 控制台。 |
 
 运行测试：
 

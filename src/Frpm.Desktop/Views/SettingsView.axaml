@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Frpm.Desktop.ViewModels"
+             x:Class="Frpm.Desktop.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Left">
+      <StackPanel Spacing="2">
+        <TextBlock Text="设置" Classes="pageTitle" />
+        <TextBlock Text="自定义外观配色、后台同步策略与本机桌面集成" Classes="pageSubtitle" />
+      </StackPanel>
+
+      <!-- Appearance -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Text="外观偏好" Classes="sectionTitle" />
+
+          <Grid ColumnDefinitions="160,220" ColumnSpacing="12">
+            <TextBlock Text="主题模式" Classes="muted" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding ThemeMode}" />
+          </Grid>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="强调色预设" Classes="muted" />
+            <WrapPanel Orientation="Horizontal">
+              <Button Content="靛蓝 Indigo" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#4f46e5|#6366f1" />
+              <Button Content="天蓝 Blue" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#2563eb|#3b82f6" />
+              <Button Content="翡翠 Emerald" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#059669|#10b981" />
+              <Button Content="紫罗兰 Violet" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#7c3aed|#8b5cf6" />
+              <Button Content="玫瑰 Rose" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#e11d48|#f43f5e" />
+            </WrapPanel>
+          </StackPanel>
+
+          <UniformGrid Columns="2" ColumnSpacing="14">
+            <StackPanel Spacing="4">
+              <TextBlock Text="浅色模式强调色 (#RRGGBB)" Classes="muted" FontSize="11" />
+              <TextBox Text="{Binding LightPrimaryColor}" FontFamily="JetBrains Mono, Consolas, monospace" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="深色模式强调色 (#RRGGBB)" Classes="muted" FontSize="11" />
+              <TextBox Text="{Binding DarkPrimaryColor}" FontFamily="JetBrains Mono, Consolas, monospace" />
+            </StackPanel>
+          </UniformGrid>
+
+          <Button Content="保存外观" Classes="primary" HorizontalAlignment="Left" Command="{Binding SaveAppearanceCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Sync & System -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Text="同步与运行环境" Classes="sectionTitle" />
+
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock Text="供应商自动同步间隔（秒）：" Classes="muted" VerticalAlignment="Center" />
+            <TextBox Text="{Binding SyncIntervalText}" Width="110" />
+            <Button Content="保存间隔" Classes="primary" Command="{Binding SaveSyncIntervalCommand}" />
+            <Button Content="立即同步" Classes="secondary" Command="{Binding SyncNowCommand}" />
+          </StackPanel>
+
+          <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10">
+            <Border Classes="subtleBox">
+              <StackPanel Spacing="2">
+                <TextBlock Text="FRPM 版本" Classes="muted" FontSize="11" />
+                <TextBlock Text="{Binding AppVersion}" Classes="mono" Foreground="{DynamicResource FrpmInkBrush}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="subtleBox">
+              <StackPanel Spacing="2">
+                <TextBlock Text="已运行时长" Classes="muted" FontSize="11" />
+                <TextBlock Text="{Binding UptimeInfo}" FontSize="12" Foreground="{DynamicResource FrpmInkBrush}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="subtleBox">
+              <StackPanel Spacing="2">
+                <TextBlock Text="操作系统" Classes="muted" FontSize="11" />
+                <TextBlock Text="{Binding OsInfo}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FrpmInkBrush}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="subtleBox">
+              <StackPanel Spacing="2">
+                <TextBlock Text="运行时框架" Classes="muted" FontSize="11" />
+                <TextBlock Text="{Binding FrameworkInfo}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmInkBrush}" />
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+
+      <!-- Desktop Integration -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Text="桌面端集成" Classes="sectionTitle" />
+
+          <CheckBox Content="登录 Windows 时自动在系统托盘中启动 FRPM"
+                    IsVisible="{Binding SupportsAutostart}"
+                    IsChecked="{Binding StartWithWindows}"
+                    Command="{Binding ToggleAutostartCommand}" />
+
+          <StackPanel Spacing="4">
+            <TextBlock Text="本地数据目录" Classes="muted" FontSize="11" />
+            <TextBlock Text="{Binding DataDirPath}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="打开数据目录" Classes="secondary" Command="{Binding OpenDataDirCommand}" />
+            <Button Content="打开日志目录" Classes="secondary" Command="{Binding OpenLogsDirCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- About & Tech Stack -->
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Text="关于 FRPM" Classes="sectionTitle" />
+          <TextBlock Text="开源仓库：https://github.com/ling921/frpm · Apache-2.0 License" Classes="muted" FontSize="12" />
+          <TextBlock Text="技术栈：Avalonia UI · .NET · CommunityToolkit.Mvvm · SQLite" Classes="muted" FontSize="11" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
