@@ -1,380 +1,466 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Frpm.Abstractions.Models;
+using Frpm.Abstractions.Services;
 using Frpm.Application;
-using FluentAvalonia.UI.Controls;
+using Frpm.Desktop.ViewModels;
+using Frpm.Domain.Enums;
 
 namespace Frpm.Desktop;
 
 internal sealed partial class MainWindow : Window
 {
-    private readonly FrpmWorkspace _workspace;
+    private readonly IFrpmWorkspace _workspace;
     private readonly DesktopOAuthFlow _oauth;
-    private readonly Func<Task> _exit;
     private readonly string _dataDirectory;
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private bool _ready;
-    private bool _busy;
-    private long _statusRevision;
-    private string _runFilter = string.Empty;
-    private string _page = "dashboard";
-    private string? _backTarget;
-    private readonly Stack<string> _navigationHistory = new();
-    private string _tunnelFilter = string.Empty;
-    private readonly HashSet<Guid> _selectedTunnelIds = [];
-    public bool TrayAvailable { get; set; }
-    public bool AllowClose { get; set; }
+    private readonly Func<Task> _exitApplication;
+    private readonly DispatcherTimer _refreshTimer;
+    private readonly MainWindowViewModel _vm;
 
-    public MainWindow(FrpmWorkspace workspace, DesktopOAuthFlow oauth, string dataDirectory, Func<Task> exit)
+    internal bool AllowClose { get; set; }
+    internal bool TrayAvailable { get; set; } = true;
+
+    internal MainWindow(IFrpmWorkspace workspace, DesktopOAuthFlow oauth, string dataDirectory, Func<Task> exitApplication)
     {
         _workspace = workspace;
         _oauth = oauth;
-        _exit = exit;
         _dataDirectory = dataDirectory;
+        _exitApplication = exitApplication;
+
         InitializeComponent();
-        var version = typeof(MainWindow).Assembly.GetName().Version;
-        Title = $"FRPM {version?.ToString(3) ?? "未知版本"} · 内网穿透管理";
-        Icon = DesktopShell.Icon();
-        BackButton.Click += (_, _) => NavigateBack();
-        PaneToggleButton.Click += (_, _) => Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
-        Navigation.PropertyChanged += (_, args) =>
+
+        _vm = new MainWindowViewModel(
+            workspace,
+            dataDirectory,
+            ApplyTheme,
+            CopyTextAsync,
+            OpenTunnelEditorAsync,
+            OpenProviderEditorAsync,
+            OpenCliInstallDialogAsync,
+            ExportLogAsync,
+            ConfirmAsync);
+
+        DataContext = _vm;
+
+        TitleDragRegion.PointerPressed += (_, e) =>
         {
-            if (args.Property.Name == nameof(Navigation.IsPaneOpen)) UpdateTrayInfoVisibility();
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
+        TitleDragRegion.DoubleTapped += (_, _) => ToggleWindowState();
         MinimizeButton.Click += (_, _) => WindowState = WindowState.Minimized;
-        MaximizeButton.Click += (_, _) => ToggleMaximized();
+        MaximizeButton.Click += (_, _) => ToggleWindowState();
         CloseButton.Click += (_, _) => Close();
-        TitleDragRegion.PointerPressed += (_, args) =>
-        {
-            if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            if (args.ClickCount == 2) ToggleMaximized();
-            else BeginMoveDrag(args);
-        };
-        PropertyChanged += (_, args) =>
-        {
-            if (args.Property == WindowStateProperty) UpdateCaptionGlyph();
-        };
-        AttachResizeGrip(ResizeNorthWest, WindowEdge.NorthWest, StandardCursorType.TopLeftCorner);
-        AttachResizeGrip(ResizeNorth, WindowEdge.North, StandardCursorType.TopSide);
-        AttachResizeGrip(ResizeNorthEast, WindowEdge.NorthEast, StandardCursorType.TopRightCorner);
-        AttachResizeGrip(ResizeWest, WindowEdge.West, StandardCursorType.LeftSide);
-        AttachResizeGrip(ResizeEast, WindowEdge.East, StandardCursorType.RightSide);
-        AttachResizeGrip(ResizeSouthWest, WindowEdge.SouthWest, StandardCursorType.BottomLeftCorner);
-        AttachResizeGrip(ResizeSouth, WindowEdge.South, StandardCursorType.BottomSide);
-        AttachResizeGrip(ResizeSouthEast, WindowEdge.SouthEast, StandardCursorType.BottomRightCorner);
-        Closing += async (_, args) =>
-        {
-            if (AllowClose) return;
-            args.Cancel = true;
-            if (TrayAvailable) Hide();
-            else if (await ConfirmAsync("退出 FRPM", "当前桌面未提供系统托盘。退出会停止本地隧道，是否退出？")) await _exit();
-        };
-        Navigation.SelectionChanged += async (_, args) =>
-        {
-            if (!_ready || _busy) return;
-            var nextPage = (args.SelectedItem as NavigationViewItem)?.Tag?.ToString() ?? "dashboard";
-            if (nextPage != _page)
-            {
-                if (_backTarget == nextPage) _backTarget = null;
-                else _navigationHistory.Push(_page);
-                _page = nextPage;
-            }
-            UpdateBackButton();
-            await RunActionAsync(() => RenderPageAsync(), "");
-        };
-        Navigation.BackRequested += (_, _) => NavigateBack();
-        RefreshButton.Click += async (_, _) => await RunActionAsync(() => RenderPageAsync(), "已刷新");
+
+        KeyDown += OnWindowKeyDown;
+
+        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _refreshTimer.Tick += async (_, _) =>
         {
-            if (_busy || !_ready || !IsVisible || OwnedWindows.Any(w => w.IsVisible)
-                || _page is not ("dashboard" or "tunnels" or "runs") || PageContent.IsKeyboardFocusWithin) return;
-            await RunActionAsync(() => RenderPageAsync(), "");
+            if (!IsVisible) return;
+            if (_vm.ActivePageKey == "runs")
+                await _vm.Runs.PollSelectedLogAsync();
+            else
+                await _vm.RefreshCurrentPageAsync();
         };
     }
 
-    public async Task InitializeAsync()
+    internal async Task InitializeAsync()
     {
-        _ready = true;
-        TrayInfo.Text = TrayAvailable ? "关闭窗口后继续运行" : "当前桌面未提供托盘";
-        UpdateTrayInfoVisibility();
-        try { ApplyTheme(await _workspace.GetPreferencesAsync(_lifetime.Token)); }
-        catch (Exception ex) { ShowStatus($"读取主题失败：{ex.Message}", InfoBarSeverity.Warning); }
-        await RunActionAsync(() => RenderPageAsync(), TrayAvailable
-            ? "已就绪 · 关闭窗口会保留托盘和隧道运行" : "已就绪 · 当前桌面未提供托盘，关闭窗口时会询问是否退出");
+        await _vm.InitializeAsync();
         _refreshTimer.Start();
     }
 
-    public void StopRefreshing()
-    {
-        _ready = false;
-        _refreshTimer.Stop();
-        _lifetime.Cancel();
-    }
+    internal void StopRefreshing() => _refreshTimer.Stop();
+    internal Task RunActionAsync(Func<Task> action) => _vm.RunActionAsync(action);
+    internal void ReportError(Exception ex) => _vm.ReportError(ex);
 
-    public void ReportError(Exception exception)
-    {
-        ShowStatus($"操作失败：{exception.GetBaseException().Message}", InfoBarSeverity.Error);
-        if (!IsVisible) { Show(); Activate(); }
-    }
-
-    public async Task RunActionAsync(Func<Task> action, string successMessage = "操作已完成")
-    {
-        if (_busy || _lifetime.IsCancellationRequested) return;
-        _busy = true;
-        BusyBar.IsVisible = true;
-        Navigation.IsEnabled = false;
-        RefreshButton.IsEnabled = false;
-        var statusBefore = _statusRevision;
-        try
-        {
-            await action();
-            if (_statusRevision == statusBefore && !string.IsNullOrWhiteSpace(successMessage)) ShowStatus(successMessage, InfoBarSeverity.Success);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!_lifetime.IsCancellationRequested) ShowStatus("操作已取消或等待超时。", InfoBarSeverity.Warning);
-        }
-        catch (Exception ex)
-        {
-            ReportError(ex);
-        }
-        finally
-        {
-            _busy = false;
-            BusyBar.IsVisible = false;
-            Navigation.IsEnabled = true;
-            RefreshButton.IsEnabled = true;
-        }
-    }
-
-    private Task RenderPageAsync() => _page switch
-    {
-        "providers" => RenderProvidersAsync(),
-        "tunnels" => RenderTunnelsAsync(),
-        "packages" => RenderPackagesAsync(),
-        "runs" => RenderRunsAsync(),
-        "settings" => RenderSettingsAsync(),
-        _ => RenderDashboardAsync()
-    };
-
-    private void BeginPage(string title, string subtitle)
-    {
-        PageTitle.Text = title;
-        PageSubtitle.Text = subtitle;
-        PageContent.Children.Clear();
-    }
-
-    private Button ActionButton(string title, Func<Task> action, bool primary = false)
-    {
-        var button = new Button { Content = title, Margin = new Thickness(0, 0, 8, 4) };
-        if (primary) button.Classes.Add("accent");
-        button.Click += async (_, _) => await RunActionAsync(async () =>
-        {
-            await action();
-            await RenderPageAsync();
-        });
-        return button;
-    }
-
-    private static StackPanel Stack(params Control[] children)
-    {
-        var panel = new StackPanel { Spacing = 8 };
-        foreach (var child in children) panel.Children.Add(child);
-        return panel;
-    }
-
-    private static WrapPanel Actions(params Control[] children)
-    {
-        var panel = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var child in children) panel.Children.Add(child);
-        return panel;
-    }
-
-    private static TextBlock Text(string text, bool hint = false, double size = 14)
-    {
-        var control = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = size };
-        if (hint) control.Classes.Add("hint");
-        return control;
-    }
-
-    private static Border Section(Control content)
-    {
-        var border = new Border { Child = content };
-        border.Classes.Add("section");
-        return border;
-    }
-
-    private static string Time(DateTimeOffset? value) => value?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "尚未执行";
-
-    private Button NavigationButton(string title, string page, bool primary = false)
-    {
-        var button = new Button { Content = title, Margin = new Thickness(0, 0, 8, 4) };
-        if (primary) button.Classes.Add("accent");
-        button.Click += (_, _) => Navigation.SelectedItem = NavigationItem(page);
-        return button;
-    }
-
-    public async Task<bool> ConfirmAsync(string title, string message, Window? owner = null)
-    {
-        var dialog = new FormDialog(title, Stack(Text(message)), () => Task.CompletedTask, "确定") { Height = 280 };
-        return await dialog.ShowDialog<bool>(owner ?? this);
-    }
-
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
-    {
-        _statusRevision++;
-        StatusMessage.Text = message;
-        StatusMessage.Foreground = new SolidColorBrush(Color.Parse(severity switch
-        {
-            InfoBarSeverity.Error => "#C42B1C",
-            InfoBarSeverity.Warning => "#8A5A00",
-            InfoBarSeverity.Success => "#107C10",
-            _ => "#5D5D5D"
-        }));
-        StatusMessage.IsVisible = !string.IsNullOrWhiteSpace(message);
-    }
-
-    private void ShowLogWindow(TunnelRunModel run)
-    {
-        var window = OwnedWindows.OfType<LogWindow>().FirstOrDefault(w => w.RunId == run.Id);
-        if (window is null) { new LogWindow(_workspace, run).Show(this); return; }
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Show();
-        window.Activate();
-    }
-
-    private void NavigateBack()
-    {
-        if (!_navigationHistory.TryPop(out var previous)) return;
-        _backTarget = previous;
-        Navigation.SelectedItem = NavigationItem(previous);
-        UpdateBackButton();
-    }
-
-    private void UpdateBackButton()
-    {
-        BackButton.IsEnabled = _navigationHistory.Count > 0;
-        Navigation.IsBackEnabled = _navigationHistory.Count > 0;
-    }
-
-    private void ToggleMaximized() =>
+    private void ToggleWindowState() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-    private void UpdateTrayInfoVisibility() => TrayInfo.IsVisible = Navigation.IsPaneOpen;
-
-    private void UpdateCaptionGlyph()
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        var maximized = WindowState == WindowState.Maximized;
-        MaximizeGlyph.IsVisible = !maximized;
-        RestoreGlyph.IsVisible = maximized;
-        var allowResize = !maximized;
-        ResizeNorthWest.IsVisible = allowResize;
-        ResizeNorth.IsVisible = allowResize;
-        ResizeNorthEast.IsVisible = allowResize;
-        ResizeWest.IsVisible = allowResize;
-        ResizeEast.IsVisible = allowResize;
-        ResizeSouthWest.IsVisible = allowResize;
-        ResizeSouth.IsVisible = allowResize;
-        ResizeSouthEast.IsVisible = allowResize;
-        ToolTip.SetTip(MaximizeButton, maximized ? "还原" : "最大化");
-    }
-
-    private void AttachResizeGrip(Control grip, WindowEdge edge, StandardCursorType cursor)
-    {
-        grip.Cursor = new Cursor(cursor);
-        grip.PointerPressed += (_, args) =>
+        if ((e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+            && e.Key == Key.K)
         {
-            if (WindowState == WindowState.Normal && args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-                BeginResizeDrag(edge, args);
-        };
-    }
-
-    private Control NavigationItem(string page) => page switch
-    {
-        "providers" => ProvidersNavigationItem,
-        "tunnels" => TunnelsNavigationItem,
-        "packages" => PackagesNavigationItem,
-        "runs" => RunsNavigationItem,
-        "settings" => SettingsNavigationItem,
-        _ => DashboardNavigationItem
-    };
-
-    private async Task RenderDashboardAsync()
-    {
-        var stats = await _workspace.GetDashboardAsync(_lifetime.Token);
-        var packages = await _workspace.GetPackagesAsync(_lifetime.Token);
-        var tunnelStates = await _workspace.GetTunnelsAsync(_lifetime.Token);
-        var accounts = await _workspace.GetAccountsAsync(_lifetime.Token);
-        BeginPage("概览", "所有供应商和本地隧道的运行状态");
-        var tiles = new UniformGrid { Columns = 5, Margin = new Thickness(0, 4, 0, 12) };
-        var metrics = new[] { ("供应商账号", stats.AccountCount), ("隧道", stats.TunnelCount),
-            ("运行中", stats.RunningCount), ("启动失败", stats.FailedCount), ("远端缺失", stats.RemoteMissingCount) };
-        foreach (var (item, index) in metrics.Select((value, index) => (value, index)))
-        {
-            var value = new TextBlock { Text = item.Item2.ToString() };
-            value.Classes.Add("metricValue");
-            if (item.Item2 > 0)
-                value.Classes.Add(index switch { 2 => "metricGood", 3 => "metricBad", 4 => "metricWarning", _ => "metricNeutral" });
-            var metric = new Border { Child = Stack(Text(item.Item1, hint: true), value) };
-            metric.Classes.Add("metric");
-            tiles.Children.Add(metric);
+            e.Handled = true;
+            if (_vm.IsPaletteOpen) _vm.ClosePalette();
+            else
+            {
+                _ = _vm.OpenPaletteAsync();
+                Dispatcher.UIThread.Post(() => PaletteInput.Focus());
+            }
         }
-        PageContent.Children.Add(tiles);
-        var nextStep = stats.AccountCount == 0
-            ? "先添加供应商账号，之后即可同步隧道配置。"
-            : !accounts.Any(account => account.Enabled)
-                ? "请先启用一个供应商账号，然后再同步隧道配置。"
-            : packages.Count == 0
-                ? "供应商账号已就绪。安装适用于当前电脑的 frpc 后即可运行隧道。"
-                : stats.TunnelCount == 0
-                    ? "CLI 已就绪。同步供应商账号以导入隧道，或手动创建隧道。"
-                    : "从隧道列表查看运行状态、调整映射并打开实时日志。";
-        var actions = new List<Control>();
-        if (stats.AccountCount == 0)
-            actions.Add(NavigationButton("添加供应商账号", "providers", primary: true));
-        else if (!accounts.Any(account => account.Enabled))
-            actions.Add(NavigationButton("启用供应商账号", "providers", primary: true));
-        else if (packages.Count == 0)
-            actions.Add(NavigationButton("安装 CLI 版本", "packages", primary: true));
-        else if (stats.TunnelCount == 0)
+        else if (e.Key == Key.Escape && _vm.IsPaletteOpen)
         {
-            actions.Add(ActionButton("同步供应商账号", () => _workspace.SyncAllAsync(_lifetime.Token), primary: true));
-            actions.Add(NavigationButton("创建隧道", "tunnels"));
+            e.Handled = true;
+            _vm.ClosePalette();
+        }
+    }
+
+    private void OnPaletteItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CommandPaletteItem item })
+        {
+            item.Execute();
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!AllowClose && TrayAvailable)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        if (!AllowClose && !TrayAvailable)
+        {
+            e.Cancel = true;
+            _ = ConfirmExitWithoutTrayAsync();
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    private async Task ConfirmExitWithoutTrayAsync()
+    {
+        if (await ConfirmAsync("当前桌面环境不支持系统托盘。确定退出 FRPM 并停止本地隧道吗？"))
+        {
+            await _exitApplication();
+        }
+    }
+
+    private void ApplyTheme(UserPreferencesModel prefs)
+    {
+        DesktopApplication.SetAccent(prefs.ThemeLightPrimaryColor, prefs.ThemeDarkPrimaryColor);
+        var variant = prefs.ThemeMode.ToLowerInvariant() switch
+        {
+            "dark" => ThemeVariant.Dark,
+            "light" => ThemeVariant.Light,
+            _ => ThemeVariant.Default
+        };
+        RequestedThemeVariant = variant;
+        if (Avalonia.Application.Current is not null)
+            Avalonia.Application.Current.RequestedThemeVariant = variant;
+    }
+
+    private async Task CopyTextAsync(string text)
+    {
+        if (Clipboard is not null)
+        {
+            await Clipboard.SetTextAsync(text);
+            _vm.ShowStatus($"已复制：{text}", isError: false);
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(string message)
+    {
+        var dialog = new Window
+        {
+            Title = "确认操作",
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false
+        };
+        var confirmed = false;
+        var cancel = new Button { Content = "取消" };
+        cancel.Classes.Add("secondary");
+        cancel.Click += (_, _) => dialog.Close();
+
+        var ok = new Button { Content = "确认" };
+        ok.Classes.Add("primary");
+        ok.Click += (_, _) => { confirmed = true; dialog.Close(); };
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 13 },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { cancel, ok }
+                }
+            }
+        };
+        await dialog.ShowDialog(this);
+        return confirmed;
+    }
+
+    private async Task OpenProviderEditorAsync(ProviderAccountModel? editing)
+    {
+        var providers = BuiltInProviderCatalog.All;
+        var typeBox = new ComboBox
+        {
+            ItemsSource = providers.Select(p => p.DisplayName).ToList(),
+            SelectedIndex = editing is null ? 0 : providers.ToList().FindIndex(p => p.Type == editing.ProviderType),
+            IsEnabled = editing is null
+        };
+        var nameBox = new TextBox { Text = editing?.DisplayName ?? "", Watermark = "例如：主账号" };
+        var urlBox = new TextBox { Text = editing?.ApiBaseUrl ?? providers[0].DefaultApiBaseUrl };
+        var tokenBox = new TextBox { PasswordChar = '•', Watermark = editing is null ? "输入 API Access Token" : "留空表示保持原有令牌不变" };
+        var clientIdBox = new TextBox { Text = editing?.ClientId ?? "", Watermark = "LoliaFrp OAuth Client ID（可选）" };
+        var clientSecretBox = new TextBox { PasswordChar = '•', Watermark = editing?.HasClientSecret == true ? "已保存（留空不变）" : "OAuth Client Secret（可选）" };
+        var enabledCheck = new CheckBox { Content = "启用此账号并参与后台自动同步", IsChecked = editing?.Enabled ?? true };
+
+        typeBox.SelectionChanged += (_, _) =>
+        {
+            if (editing is null && typeBox.SelectedIndex >= 0 && typeBox.SelectedIndex < providers.Count)
+                urlBox.Text = providers[typeBox.SelectedIndex].DefaultApiBaseUrl;
+        };
+
+        var oauthBtn = new Button { Content = "使用 LoliaFrp OAuth 授权", HorizontalAlignment = HorizontalAlignment.Left };
+        oauthBtn.Classes.Add("secondary");
+
+        var form = new FormDialog(editing is null ? "添加供应商账号" : "编辑供应商账号", "保存账号");
+        form.AddField("供应商类型", typeBox);
+        form.AddField("账号显示名称", nameBox);
+        form.AddField("API 基础地址", urlBox);
+        form.AddField("访问令牌 (Access Token)", tokenBox);
+        form.AddField("LoliaFrp OAuth Client ID", clientIdBox);
+        form.AddField("LoliaFrp OAuth Client Secret", clientSecretBox);
+        form.AddControl(oauthBtn);
+        form.AddControl(enabledCheck);
+
+        oauthBtn.Click += async (_, _) =>
+        {
+            try
+            {
+                await _oauth.AuthorizeLoliaAsync(
+                    new StartLoliaOAuthRequest
+                    {
+                        AccountId = editing?.Id,
+                        DisplayName = string.IsNullOrWhiteSpace(nameBox.Text) ? "LoliaFrp" : nameBox.Text.Trim(),
+                        ApiBaseUrl = urlBox.Text?.Trim() ?? "",
+                        ClientId = clientIdBox.Text?.Trim() ?? "",
+                        ClientSecret = string.IsNullOrWhiteSpace(clientSecretBox.Text) ? null : clientSecretBox.Text.Trim(),
+                        CallbackUrl = "http://127.0.0.1:18181/oauth/lolia/callback",
+                        Enabled = enabledCheck.IsChecked ?? true
+                    },
+                    url => { DesktopShell.OpenUrl(url); return Task.CompletedTask; });
+                form.Close();
+                _vm.ShowStatus("LoliaFrp OAuth 授权成功", isError: false);
+                await _vm.RefreshCurrentPageAsync();
+            }
+            catch (Exception ex)
+            {
+                _vm.ReportError(ex);
+            }
+        };
+
+        if (await form.ShowDialog<bool>(this))
+        {
+            var selectedProvider = providers[Math.Max(0, typeBox.SelectedIndex)].Type;
+            await _vm.RunActionAsync(() => _workspace.SaveAccountAsync(new SaveProviderAccountRequest
+            {
+                Id = editing?.Id,
+                ProviderType = selectedProvider,
+                DisplayName = nameBox.Text?.Trim() ?? "",
+                ApiBaseUrl = urlBox.Text?.Trim() ?? "",
+                Enabled = enabledCheck.IsChecked ?? true,
+                AccessToken = string.IsNullOrWhiteSpace(tokenBox.Text) ? null : tokenBox.Text.Trim(),
+                ClientId = string.IsNullOrWhiteSpace(clientIdBox.Text) ? null : clientIdBox.Text.Trim(),
+                ClientSecret = string.IsNullOrWhiteSpace(clientSecretBox.Text) ? null : clientSecretBox.Text.Trim()
+            }), editing is null ? "供应商账号已添加" : "供应商账号已更新");
+        }
+    }
+
+    private async Task OpenTunnelEditorAsync(TunnelModel? editing, IReadOnlyList<ProviderAccountModel> accounts)
+    {
+        if (accounts.Count == 0)
+        {
+            _vm.ShowStatus("请先在「供应商账号」页添加账号。", isError: true);
+            return;
+        }
+
+        var accBox = new ComboBox
+        {
+            ItemsSource = accounts.Select(a => a.DisplayName).ToList(),
+            SelectedIndex = editing is null ? 0 : Math.Max(0, accounts.ToList().FindIndex(a => a.Id == editing.ProviderAccountId)),
+            IsEnabled = editing is null
+        };
+        var nameBox = new TextBox { Text = editing?.Name ?? "", Watermark = "例如：Home-SSH" };
+        var typeBox = new ComboBox { ItemsSource = new[] { "tcp", "udp", "http", "https" }, SelectedItem = editing?.Type ?? "tcp" };
+        var selectedNodeId = editing?.NodeId;
+        var nodeDisplay = new TextBox { Text = editing?.NodeName ?? editing?.NodeId ?? "", IsReadOnly = true, Watermark = "点击右侧选择节点" };
+        var pickNodeBtn = new Button { Content = "选择节点", IsEnabled = editing is null };
+        pickNodeBtn.Classes.Add("secondary");
+        var localAddrBox = new TextBox { Text = editing?.LocalAddress ?? "127.0.0.1" };
+        var localPortBox = new TextBox { Text = editing?.LocalPort?.ToString() ?? "", Watermark = "1–65535" };
+        var remotePortBox = new TextBox { Text = "", Watermark = "留空自动分配" };
+        var domainBox = new TextBox { Text = editing?.ProviderDomain ?? "", Watermark = "HTTP/HTTPS 绑定域名" };
+        var remarkBox = new TextBox { Text = editing?.Remark ?? "", Watermark = "可选备注" };
+        var probeStatus = new TextBlock { FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var probeBtn = new Button { Content = "测试本地连通性", HorizontalAlignment = HorizontalAlignment.Left };
+        probeBtn.Classes.Add("secondary");
+
+        pickNodeBtn.Click += async (_, _) =>
+        {
+            var acc = accounts[Math.Max(0, accBox.SelectedIndex)];
+            try
+            {
+                var nodes = await _workspace.GetNodesAsync(acc.Id);
+                var picker = new NodeSelectorDialog(nodes, selectedNodeId, defaultProtocol: typeBox.SelectedItem?.ToString());
+                var picked = await picker.ShowDialog<ProviderNodeModel?>(this);
+                if (picked is not null)
+                {
+                    selectedNodeId = picked.Id;
+                    nodeDisplay.Text = picked.Name;
+                }
+            }
+            catch (Exception ex) { _vm.ReportError(ex); }
+        };
+
+        probeBtn.Click += async (_, _) =>
+        {
+            if (!int.TryParse(localPortBox.Text?.Trim(), out var port))
+            {
+                probeStatus.Text = "请先填写有效的本地端口。";
+                return;
+            }
+            try
+            {
+                var res = await _workspace.TestEndpointAsync(new LocalEndpointTestRequest(
+                    localAddrBox.Text?.Trim() ?? "127.0.0.1",
+                    port,
+                    typeBox.SelectedItem?.ToString() ?? "tcp"));
+                probeStatus.Text = res.Message;
+            }
+            catch (Exception ex) { probeStatus.Text = ex.Message; }
+        };
+
+        var nodeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        Grid.SetColumn(nodeDisplay, 0);
+        Grid.SetColumn(pickNodeBtn, 1);
+        nodeRow.Children.Add(nodeDisplay);
+        nodeRow.Children.Add(pickNodeBtn);
+
+        var form = new FormDialog(editing is null ? "新建隧道" : $"编辑隧道 · {editing.Name}", "保存隧道");
+        form.AddField("所属供应商账号", accBox);
+        form.AddField("隧道名称", nameBox);
+        form.AddField("协议类型", typeBox);
+        if (editing is null) form.AddField("远端节点", nodeRow);
+        form.AddField("本地目标地址", localAddrBox);
+        form.AddField("本地端口", localPortBox);
+        form.AddControl(probeBtn);
+        form.AddControl(probeStatus);
+        form.AddField("远程端口（TCP/UDP 可选）", remotePortBox);
+        form.AddField("绑定域名（HTTP/HTTPS）", domainBox);
+        form.AddField("备注", remarkBox);
+
+        if (await form.ShowDialog<bool>(this))
+        {
+            var acc = accounts[Math.Max(0, accBox.SelectedIndex)];
+            var tunnelType = typeBox.SelectedItem?.ToString() ?? "tcp";
+            await _vm.RunActionAsync(() => _workspace.SaveTunnelAsync(new SaveTunnelRequest
+            {
+                ProviderAccountId = acc.Id,
+                TunnelId = editing?.Id,
+                RemoteId = editing?.RemoteId,
+                Name = nameBox.Text?.Trim() ?? "",
+                Remark = string.IsNullOrWhiteSpace(remarkBox.Text) ? null : remarkBox.Text.Trim(),
+                Type = tunnelType,
+                NodeId = selectedNodeId,
+                LocalAddress = localAddrBox.Text?.Trim() ?? "127.0.0.1",
+                LocalPort = int.TryParse(localPortBox.Text?.Trim(), out var lp) ? lp : null,
+                RemotePort = int.TryParse(remotePortBox.Text?.Trim(), out var rp) ? rp : null,
+                CustomDomain = string.IsNullOrWhiteSpace(domainBox.Text) ? null : domainBox.Text.Trim()
+            }), editing is null ? "隧道已创建" : "隧道配置已更新");
+        }
+    }
+
+    private async Task OpenCliInstallDialogAsync(bool fromUrl)
+    {
+        var providers = BuiltInProviderCatalog.All;
+        var typeBox = new ComboBox { ItemsSource = providers.Select(p => p.DisplayName).ToList(), SelectedIndex = 0 };
+        var versionBox = new TextBox { Watermark = "例如：0.51.0" };
+        var urlBox = new TextBox { Watermark = "https://.../frpc.zip 或 .tar.gz" };
+        var shaBox = new TextBox { Watermark = "可选 64 位 SHA-256" };
+        var activateCheck = new CheckBox { Content = "安装完成后立即激活", IsChecked = true };
+        var replaceCheck = new CheckBox { Content = "若同版本已存在则覆盖替换", IsChecked = false };
+
+        IStorageFile? pickedFile = null;
+        var fileLabel = new TextBlock { Text = "未选择文件", FontSize = 12 };
+        var pickFileBtn = new Button { Content = "选择本地安装包" };
+        pickFileBtn.Classes.Add("secondary");
+        pickFileBtn.Click += async (_, _) =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "选择 frpc 安装包", AllowMultiple = false });
+            pickedFile = files.FirstOrDefault();
+            fileLabel.Text = pickedFile?.Name ?? "未选择文件";
+        };
+
+        var form = new FormDialog(fromUrl ? "从直链安装 frpc" : "上传本地 frpc 安装包", "开始安装");
+        form.AddField("供应商", typeBox);
+        form.AddField("版本号", versionBox);
+        if (fromUrl)
+        {
+            form.AddField("文件直链 (HTTP/HTTPS)", urlBox);
         }
         else
-            actions.Add(NavigationButton("查看隧道", "tunnels", primary: true));
+        {
+            form.AddControl(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pickFileBtn, fileLabel } });
+        }
+        form.AddField("期望 SHA-256（可选）", shaBox);
+        form.AddControl(activateCheck);
+        form.AddControl(replaceCheck);
 
-        if (accounts.Any(account => account.Enabled))
-            actions.Add(ActionButton("同步全部账号", () => _workspace.SyncAllAsync(_lifetime.Token)));
-        if (tunnelStates.Any(tunnel => tunnel.RuntimeState is not (Frpm.Domain.Enums.TunnelRuntimeState.Running or Frpm.Domain.Enums.TunnelRuntimeState.Starting)))
-            actions.Add(ActionButton("启动未运行隧道", () => _workspace.SetAllTunnelsRunningAsync(true, _lifetime.Token), primary: stats.RunningCount == 0));
-        if (tunnelStates.Any(tunnel => tunnel.RuntimeState is not (Frpm.Domain.Enums.TunnelRuntimeState.Stopped or Frpm.Domain.Enums.TunnelRuntimeState.Stopping)))
-            actions.Add(ActionButton("停止全部隧道", async () =>
+        if (await form.ShowDialog<bool>(this))
+        {
+            var provider = providers[Math.Max(0, typeBox.SelectedIndex)].Type;
+            var version = versionBox.Text?.Trim() ?? "";
+            var sha = string.IsNullOrWhiteSpace(shaBox.Text) ? null : shaBox.Text.Trim();
+            var replace = replaceCheck.IsChecked ?? false;
+            var activate = activateCheck.IsChecked ?? true;
+
+            if (fromUrl)
             {
-                if (await ConfirmAsync("停止全部隧道", "将中断所有正在运行的本地隧道，是否继续？"))
-                    await _workspace.SetAllTunnelsRunningAsync(false, _lifetime.Token);
-            }));
-        PageContent.Children.Add(Section(Stack(Text("下一步", size: 19), Text(nextStep), Actions(actions.ToArray()),
-            Text($"本机数据目录：{_dataDirectory}", hint: true))));
+                await _vm.RunActionAsync(() => _workspace.InstallCliAsync(new InstallCliFromUrlRequest
+                {
+                    ProviderType = provider,
+                    Version = version,
+                    Url = urlBox.Text?.Trim() ?? "",
+                    Sha256 = sha,
+                    ReplaceExisting = replace,
+                    ActivateAfterInstall = activate
+                }), "CLI 软件包安装成功");
+            }
+            else if (pickedFile is not null)
+            {
+                await _vm.RunActionAsync(async () =>
+                {
+                    await using var stream = await pickedFile.OpenReadAsync();
+                    var length = stream.CanSeek ? stream.Length : 0;
+                    await _workspace.InstallCliFileAsync(provider, version, pickedFile.Name, stream, length, sha, replace, activate);
+                }, "CLI 软件包上传并安装成功");
+            }
+        }
     }
 
-    private static void ApplyTheme(UserPreferencesModel preferences)
+    private async Task ExportLogAsync(Guid runId)
     {
-        if (Avalonia.Application.Current is not { } app) return;
-        app.RequestedThemeVariant = preferences.ThemeMode switch
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            "dark" => ThemeVariant.Dark, "light" => ThemeVariant.Light, _ => ThemeVariant.Default
-        };
-        DesktopApplication.SetAccent(preferences.ThemeMode == "dark"
-            ? preferences.ThemeDarkPrimaryColor : preferences.ThemeLightPrimaryColor);
-        DesktopApplication.SetPalette(ThemeVariant.Light, preferences.ThemeLightPrimaryColor, "#F3F3F3");
-        DesktopApplication.SetPalette(ThemeVariant.Dark, preferences.ThemeDarkPrimaryColor, "#202020");
+            Title = "导出运行日志",
+            SuggestedFileName = $"frpm-run-{runId:N}.log",
+            DefaultExtension = "log"
+        });
+        if (file is null) return;
+        await _vm.RunActionAsync(async () =>
+        {
+            await using var stream = await file.OpenWriteAsync();
+            await _workspace.ExportLogAsync(runId, stream);
+        }, $"日志已导出至 {file.Name}");
     }
 }

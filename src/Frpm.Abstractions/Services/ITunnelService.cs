@@ -14,6 +14,12 @@ public interface ITunnelService
     Task<DashboardModel> GetDashboardAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 获取首页多模块总览聚合数据。
+    /// </summary>
+    [Get("overview")]
+    Task<DashboardOverviewModel> GetOverviewAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 获取本地已知的隧道列表。
     /// </summary>
     [Get]

@@ -7,7 +7,7 @@ using Ling.RemoteServices.Models;
 namespace Frpm.Application;
 
 /// <summary>UI-independent use cases. Every operation owns its dependency scope.</summary>
-public sealed class FrpmWorkspace(IServiceScopeFactory scopes)
+public sealed class FrpmWorkspace(IServiceScopeFactory scopes) : IFrpmWorkspace
 {
     private async Task<T> UseAsync<TService, T>(Func<TService, Task<T>> operation) where TService : notnull
     {
@@ -22,6 +22,7 @@ public sealed class FrpmWorkspace(IServiceScopeFactory scopes)
     }
 
     public Task<DashboardModel> GetDashboardAsync(CancellationToken ct = default) => UseAsync<ITunnelService, DashboardModel>(s => s.GetDashboardAsync(ct));
+    public Task<DashboardOverviewModel> GetDashboardOverviewAsync(CancellationToken ct = default) => UseAsync<ITunnelService, DashboardOverviewModel>(s => s.GetOverviewAsync(ct));
     public Task<IReadOnlyList<ProviderAccountModel>> GetAccountsAsync(CancellationToken ct = default) => UseAsync<IProviderAccountService, IReadOnlyList<ProviderAccountModel>>(s => s.GetListAsync(ct));
     public Task<ProviderAccountModel> SaveAccountAsync(SaveProviderAccountRequest request, CancellationToken ct = default) => UseAsync<IProviderAccountService, ProviderAccountModel>(s => s.SaveAsync(request, ct));
     public Task DeleteAccountAsync(Guid id, CancellationToken ct = default) => UseAsync<IProviderAccountService>(s => s.DeleteAsync(id, ct));

@@ -1,6 +1,7 @@
 using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
 using Frpm.Data;
+using Frpm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 
@@ -37,17 +38,18 @@ public sealed partial class UserPreferencesService(
         user.ThemeSecondaryColor = lightSecondary;
         user.ThemeDarkPrimaryColor = darkPrimary;
         user.ThemeDarkSecondaryColor = darkSecondary;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return Map(user);
     }
 
-    private async Task<ApplicationUser> GetCurrentUserAsync(
+    private async Task<UserAccount> GetCurrentUserAsync(
         ApplicationDbContext db,
         CancellationToken cancellationToken)
     {
         var userId = await currentUser.GetUserIdAsync(cancellationToken)
             ?? throw new UnauthorizedAccessException("用户尚未登录。");
-        return await db.Users.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken)
+        return await db.UserAccounts.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken)
             ?? throw new UnauthorizedAccessException("当前用户不存在。");
     }
 
@@ -59,7 +61,7 @@ public sealed partial class UserPreferencesService(
         return color.ToLowerInvariant();
     }
 
-    private static UserPreferencesModel Map(ApplicationUser user) => new(
+    private static UserPreferencesModel Map(UserAccount user) => new(
         user.ThemeMode,
         user.ThemePrimaryColor,
         user.ThemeSecondaryColor,

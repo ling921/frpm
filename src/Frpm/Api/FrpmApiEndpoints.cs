@@ -1,4 +1,6 @@
+using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
+using Frpm.Application;
 using Frpm.Infrastructure.Services;
 using System.Text.Json;
 
@@ -6,6 +8,10 @@ namespace Frpm.Api;
 
 public static class FrpmApiEndpoints
 {
+    public sealed record BatchTunnelIdsRequest(IReadOnlyCollection<Guid> TunnelIds);
+    public sealed record SetAllTunnelsRequest(bool Running);
+    public sealed record CleanupLogsRequest(IReadOnlyCollection<Guid>? ExcludedRunIds);
+
     public static IEndpointRouteBuilder MapFrpmApi(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/oauth/lolia/callback", async (HttpContext context, string? code, string? state, string? error, IProviderOAuthCallback oauthService, CancellationToken ct) =>
@@ -35,6 +41,48 @@ public static class FrpmApiEndpoints
                 return OAuthPopupResult(context, false, ex.Message);
             }
         }).AllowAnonymous();
+
+        var tunnels = endpoints.MapGroup("/api/tunnels").RequireAuthorization();
+        tunnels.MapPost("/batch/start", async (BatchTunnelIdsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+            Results.Ok(await workspace.StartTunnelsAsync(req.TunnelIds, ct)));
+        tunnels.MapPost("/batch/stop", async (BatchTunnelIdsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+            Results.Ok(await workspace.StopTunnelsAsync(req.TunnelIds, ct)));
+        tunnels.MapPost("/batch/kick", async (BatchTunnelIdsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+            Results.Ok(await workspace.KickTunnelsAsync(req.TunnelIds, ct)));
+        tunnels.MapPost("/batch/delete", async (BatchTunnelIdsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+            Results.Ok(await workspace.DeleteTunnelsAsync(req.TunnelIds, ct)));
+        tunnels.MapPost("/batch/all", async (SetAllTunnelsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+        {
+            await workspace.SetAllTunnelsRunningAsync(req.Running, ct);
+            return Results.NoContent();
+        });
+
+        var logs = endpoints.MapGroup("/api/logs").RequireAuthorization();
+        logs.MapGet("/{runId:guid}/export", async (Guid runId, HttpContext context, LogFileExportService exportService, CancellationToken ct) =>
+        {
+            context.Response.ContentType = "text/plain; charset=utf-8";
+            context.Response.Headers.ContentDisposition = $"attachment; filename=\"frpm-run-{runId:N}.log\"";
+            await exportService.CopyAsync(runId, context.Response.Body, ct);
+        });
+        logs.MapPost("/cleanup", async (CleanupLogsRequest? req, LogCleanupService cleanupService, CancellationToken ct) =>
+        {
+            var (deleted, skipped) = await cleanupService.CleanupAsync(req?.ExcludedRunIds ?? [], ct);
+            return Results.Ok(new LogCleanupResult(deleted, skipped));
+        });
+
+        var catalog = endpoints.MapGroup("/api/catalog").RequireAuthorization();
+        catalog.MapGet("/providers", () => Results.Ok(BuiltInProviderCatalog.All));
+        catalog.MapGet("/cli-downloads", (string? os, string? arch) =>
+        {
+            var items = BuiltInCliDownloadCatalog.All.Select(guide => new
+            {
+                guide.ProviderType,
+                guide.OfficialDownloadUrl,
+                guide.Steps,
+                Recommendation = BuiltInCliDownloadCatalog.Recommend(guide.ProviderType, os, arch)
+            });
+            return Results.Ok(items);
+        });
 
         return endpoints;
     }

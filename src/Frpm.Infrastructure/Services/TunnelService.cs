@@ -39,6 +39,114 @@ public sealed class TunnelService(
             await db.Tunnels.CountAsync(x => x.RemoteState == TunnelRemoteState.RemoteMissing, cancellationToken));
     }
 
+    public async Task<DashboardOverviewModel> GetOverviewAsync(CancellationToken cancellationToken = default)
+    {
+        var tunnels = await GetListAsync(cancellationToken);
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var accounts = await db.ProviderAccounts.AsNoTracking()
+            .OrderBy(x => x.DisplayName)
+            .ToListAsync(cancellationToken);
+        var tunnelCountsByAccount = tunnels.GroupBy(x => x.ProviderAccountId)
+            .ToDictionary(g => g.Key, g => g.Count());
+        var accountModels = accounts.Select(account => new ProviderAccountModel(
+            account.Id,
+            account.ProviderType,
+            account.DisplayName,
+            account.ApiBaseUrl,
+            account.Enabled,
+            account.LastSyncAt,
+            account.LastSyncSucceeded,
+            account.LastSyncMessage,
+            tunnelCountsByAccount.GetValueOrDefault(account.Id),
+            providerFactory.Get(account.ProviderType).Capabilities,
+            TrafficLimitBytes: account.TrafficLimitBytes,
+            TrafficUsedBytes: account.TrafficUsedBytes,
+            BandwidthLimitBytes: account.BandwidthLimitBytes,
+            UserRole: account.UserRole)).ToList();
+
+        var recentRuns = await db.TunnelRuns.AsNoTracking()
+            .Include(x => x.Tunnel)
+            .Include(x => x.CliPackage)
+            .OrderByDescending(x => x.StartedAt)
+            .Take(8)
+            .ProjectToType<TunnelRunModel>()
+            .ToListAsync(cancellationToken);
+
+        var packages = await db.CliPackages.AsNoTracking()
+            .Where(x => x.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+        var configuredProviders = accountModels.Select(x => x.ProviderType)
+            .Concat(packages.Select(x => x.ProviderType))
+            .Distinct()
+            .OrderBy(x => x)
+            .ToList();
+        var cliReadiness = configuredProviders.Select(providerType =>
+        {
+            var providerPackages = packages.Where(x => x.ProviderType == providerType).ToList();
+            var active = providerPackages.FirstOrDefault(x => x.IsActive);
+            var label = BuiltInProviderCatalog.All.FirstOrDefault(x => x.Type == providerType)?.DisplayName
+                ?? providerType.ToString();
+            return new CliReadinessModel(
+                providerType,
+                label,
+                active is not null,
+                active?.Version,
+                providerPackages.Count,
+                tunnels.Count(x => x.ProviderType == providerType));
+        }).ToList();
+
+        var config = await db.SystemConfigurations.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == SystemConfiguration.SingletonId, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var systemSettings = config is null
+            ? new SystemSettingsModel(60, Guid.Empty, "", "", "", "", "", now, now, 0, null, null)
+            : new SystemSettingsModel(
+                config.ProviderSyncIntervalSeconds,
+                config.InstanceId,
+                config.OperatingSystem,
+                config.OperatingSystemDescription,
+                config.Architecture,
+                config.FrameworkDescription,
+                config.ApplicationVersion,
+                config.FirstStartedAt,
+                config.LastStartedAt,
+                Math.Max(0, (long)(now - config.LastStartedAt).TotalSeconds),
+                accounts.Max(x => x.LastSyncAt),
+                null);
+
+        var summary = new DashboardModel(
+            accountModels.Count,
+            tunnels.Count,
+            tunnels.Count(x => x.RuntimeState == TunnelRuntimeState.Running),
+            tunnels.Count(x => x.RuntimeState == TunnelRuntimeState.Failed),
+            tunnels.Count(x => x.RemoteState == TunnelRemoteState.RemoteMissing));
+
+        var attentionTunnels = tunnels
+            .Where(x => x.RuntimeState == TunnelRuntimeState.Failed || x.RemoteState == TunnelRemoteState.RemoteMissing)
+            .OrderByDescending(x => x.UpdatedAt)
+            .Take(6)
+            .ToList();
+        var activeTunnels = tunnels
+            .Where(x => x.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting)
+            .OrderByDescending(x => (x.TodayTrafficInBytes ?? 0) + (x.TodayTrafficOutBytes ?? 0))
+            .ThenBy(x => x.Name)
+            .Take(8)
+            .ToList();
+
+        return new DashboardOverviewModel(
+            summary,
+            tunnels.Sum(x => x.TodayTrafficInBytes ?? 0),
+            tunnels.Sum(x => x.TodayTrafficOutBytes ?? 0),
+            tunnels.Sum(x => x.TotalTrafficBytes ?? 0),
+            attentionTunnels,
+            activeTunnels,
+            accountModels,
+            recentRuns,
+            cliReadiness,
+            systemSettings);
+    }
+
     public async Task<IReadOnlyList<TunnelModel>> GetListAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);

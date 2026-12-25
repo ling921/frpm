@@ -1,13 +1,11 @@
+using Frpm.Abstractions.Services;
 using Frpm.Api;
-using Frpm.Components;
-using Frpm.Components.Account;
-using Frpm.Generated;
 using Frpm.Application;
-using Frpm.Infrastructure.Extensions;
+using Frpm.Auth;
+using Frpm.Generated;
 using Ling.RemoteServices.AspNetCore;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Hosting.WindowsServices;
-using MudBlazor.Services;
 
 var resetAdminPassword = args.Any(argument => string.Equals(argument, "--reset-admin-password", StringComparison.OrdinalIgnoreCase));
 var serviceMode = OperatingSystem.IsWindows() && WindowsServiceHelpers.IsWindowsService();
@@ -49,86 +47,61 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
-// Add services to the container.
-builder.Services.AddMudServices(config =>
-{
-    config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.TopRight;
-    config.SnackbarConfiguration.PreventDuplicates = false;
-    config.SnackbarConfiguration.NewestOnTop = true;
-    config.SnackbarConfiguration.ShowCloseIcon = true;
-    config.SnackbarConfiguration.VisibleStateDuration = 3500;
-});
 builder.Services.AddFrpmApplication(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<Frpm.Abstractions.Services.ICurrentUserIdentity, WebUserIdentity>();
+builder.Services.AddScoped<ICurrentUserIdentity, WebUserIdentity>();
 builder.Services.AddRemoteServices();
 builder.Services.AddHealthChecks();
 
-
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents()
-    .AddInteractiveWebAssemblyComponents()
-    .AddAuthenticationStateSerialization();
-
-builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddScoped<IdentityRedirectManager>();
-builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
-
-builder.Services.AddAuthentication(options =>
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
     {
-        options.DefaultScheme = IdentityConstants.ApplicationScheme;
-        options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
-    })
-    .AddIdentityCookies();
-
-builder.Services.AddDatabaseDeveloperPageExceptionFilter();
-
-builder.Services.AddIdentityCore<ApplicationUser>(options =>
-    {
-        options.SignIn.RequireConfirmedAccount = false;
-        options.User.RequireUniqueEmail = true;
-        options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
-    })
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddSignInManager()
-    .AddDefaultTokenProviders();
-builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
-
-builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+        options.Cookie.Name = "frpm.session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = AuthApiEndpoints.ValidateCookiePrincipalAsync,
+            OnRedirectToLogin = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+        };
+    });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await app.Services.InitializeFrpmDatabaseAsync();
-    await InitialAdminSeeder.SeedAsync(
-        scope.ServiceProvider,
-        scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("InitialAdminSeeder"));
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AdminAccountSeeder");
+    await AdminAccountSeeder.SeedAsync(scope.ServiceProvider, logger);
 
     if (resetAdminPassword)
     {
-        var temporaryPassword = await InitialAdminSeeder.ResetPasswordAsync(
-            scope.ServiceProvider,
-            scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("InitialAdminSeeder"));
-        Console.WriteLine($"FRPM administrator password reset. Username: {InitialAdminSeeder.UserName}; Temporary password: {temporaryPassword}");
+        var temporaryPassword = await AdminAccountSeeder.ResetPasswordAsync(scope.ServiceProvider, logger);
+        Console.WriteLine($"FRPM administrator password reset. Username: {AdminAccountSeeder.UserName}; Temporary password: {temporaryPassword}");
         return;
     }
 }
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment())
 {
-
-    app.UseMigrationsEndPoint();
-}
-else
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
-//app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -136,50 +109,37 @@ app.UseAuthorization();
 app.Use(async (context, next) =>
 {
     var mustChangePassword = context.User.HasClaim(
-        ApplicationUserClaimsPrincipalFactory.MustChangePasswordClaim,
+        AuthApiEndpoints.MustChangePasswordClaim,
         bool.TrueString);
     var path = context.Request.Path;
-    var allowedPath = path.StartsWithSegments("/Account/Manage/ChangePassword")
-        || path.StartsWithSegments("/Account/Logout")
-        || path.StartsWithSegments("/_framework")
-        || path.StartsWithSegments("/_content")
-        || Path.HasExtension(path.Value);
 
-    if (mustChangePassword && !allowedPath)
+    if (mustChangePassword
+        && path.StartsWithSegments("/api")
+        && !path.StartsWithSegments("/api/auth"))
     {
-        if (HttpMethods.IsGet(context.Request.Method)
-            && context.Request.GetTypedHeaders().Accept?.Any(x => x.MediaType == "text/html") == true)
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new
         {
-            context.Response.Redirect("/Account/Manage/ChangePassword");
-        }
-        else
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        }
-
+            code = "must_change_password",
+            message = "首次登录或密码重置后，必须先修改管理员密码。"
+        });
         return;
     }
 
     await next();
 });
 
-app.UseAntiforgery();
-
-app.MapStaticAssets();
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode()
-    .AddInteractiveWebAssemblyRenderMode()
-    .AddAdditionalAssemblies(typeof(Frpm.Client._Imports).Assembly);
-
-// Add additional endpoints required by the Identity /Account Razor components.
-app.MapAdditionalIdentityEndpoints();
+app.MapAuthApi();
 app.MapRemoteServices(services =>
 {
-    services.For<Frpm.Abstractions.Services.ICliPackageService>()
-        .Operation(nameof(Frpm.Abstractions.Services.ICliPackageService.UploadAsync))
+    services.For<ICliPackageService>()
+        .Operation(nameof(ICliPackageService.UploadAsync))
         .DisableAntiforgery();
 });
 app.MapFrpmApi();
 app.MapHealthChecks("/health");
+
+// SPA fallback for client-side routes (non-/api, non-/oauth, non-/health)
+app.MapFallbackToFile("index.html");
 
 app.Run();

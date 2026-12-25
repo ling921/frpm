@@ -40,6 +40,37 @@ public sealed class SaveTunnelRequest
 public sealed record DashboardModel(int AccountCount, int TunnelCount, int RunningCount, int FailedCount, int RemoteMissingCount);
 
 /// <summary>
+/// 单个供应商的 CLI 就绪状态。
+/// </summary>
+public sealed record CliReadinessModel(
+    ProviderType ProviderType,
+    string ProviderLabel,
+    bool HasActiveCli,
+    string? ActiveVersion,
+    int InstalledCount,
+    int TunnelCount);
+
+/// <summary>
+/// 新版多模块首页总览数据。
+/// </summary>
+public sealed record DashboardOverviewModel(
+    DashboardModel Summary,
+    long TodayTrafficInBytes,
+    long TodayTrafficOutBytes,
+    long TotalTrafficBytes,
+    IReadOnlyList<TunnelModel> AttentionTunnels,
+    IReadOnlyList<TunnelModel> ActiveTunnels,
+    IReadOnlyList<ProviderAccountModel> Accounts,
+    IReadOnlyList<TunnelRunModel> RecentRuns,
+    IReadOnlyList<CliReadinessModel> CliReadiness,
+    SystemSettingsModel SystemSettings);
+
+/// <summary>
+/// 批量日志清理结果。
+/// </summary>
+public sealed record LogCleanupResult(int DeletedCount, int SkippedCount);
+
+/// <summary>
 /// 一次本地 CLI 运行的历史摘要。
 /// </summary>
 public sealed record TunnelRunModel(

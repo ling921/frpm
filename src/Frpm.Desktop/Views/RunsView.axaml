@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Frpm.Desktop.ViewModels"
+             x:Class="Frpm.Desktop.Views.RunsView"
+             x:DataType="vm:RunsViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="14">
+    <!-- Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Text="运行日志" Classes="pageTitle" />
+        <TextBlock Text="左右分栏实时追踪 frpc 进程输出、退出码与诊断信息" Classes="pageSubtitle" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <ComboBox ItemsSource="{Binding TunnelFilters}" SelectedItem="{Binding SelectedTunnelFilter}" Width="180" />
+        <Button Content="刷新" Classes="secondary" Command="{Binding RefreshNowCommand}" />
+        <Button Content="清理旧日志" Classes="secondary" Command="{Binding CleanupLogsCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Split Master-Detail Workbench -->
+    <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="14">
+      <!-- Left: Run History -->
+      <Border Grid.Column="0" Classes="card" Padding="0">
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+            <TextBlock Text="运行历史" Classes="sectionTitle" />
+          </Border>
+          <ListBox Grid.Row="1" ItemsSource="{Binding Runs}" SelectedItem="{Binding SelectedRun}"
+                   Background="Transparent" BorderThickness="0">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RunListItemViewModel">
+                <StackPanel Spacing="3" Margin="2,4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding TunnelName}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource FrpmInkBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="11" Foreground="{Binding StatusBrush}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding VersionText}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmMutedBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding StartedText}" Classes="muted" FontSize="11" />
+                  </Grid>
+                  <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding HasSummary}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <!-- Right: Dark Monospace Terminal -->
+      <Border Grid.Column="1" Background="#0C0C0E" BorderBrush="{DynamicResource FrpmBorderBrush}"
+              BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" Background="#111114" BorderBrush="#27272A" BorderThickness="0,0,0,1" Padding="14,10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <TextBlock Text="{Binding TerminalHeader}" Foreground="#F4F4F5" FontSize="12" FontWeight="SemiBold"
+                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBox Text="{Binding LogFilter}" Watermark="过滤日志关键字..." Width="160" FontSize="12" />
+                <Button Content="复制" Classes="ghost" Foreground="#D4D4D8" Command="{Binding CopyLogCommand}" />
+                <Button Content="导出" Classes="ghost" Foreground="#D4D4D8" Command="{Binding ExportLogCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <TextBox Grid.Row="1"
+                   Text="{Binding LogText, Mode=OneWay}"
+                   IsReadOnly="True"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   Foreground="#E4E4E7"
+                   FontFamily="JetBrains Mono, Cascadia Code, Consolas, monospace"
+                   FontSize="12"
+                   Padding="14"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

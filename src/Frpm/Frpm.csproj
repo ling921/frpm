@@ -3,7 +3,6 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <UserSecretsId>aspnet-Frpm-c67d08a9-1574-40bd-940b-af6f21daf01d</UserSecretsId>
-    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(PublishNativeRelease)' == 'true'">
@@ -14,13 +13,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Frpm.Client\Frpm.Client.csproj" />
     <ProjectReference Include="..\Frpm.Infrastructure\Frpm.Infrastructure.csproj" />
     <ProjectReference Include="..\Frpm.Application\Frpm.Application.csproj" />
     <PackageReference Include="Ling.RemoteServices.AspNetCore" Version="1.0.0-preview.3" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0" />

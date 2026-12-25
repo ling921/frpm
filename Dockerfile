@@ -1,7 +1,19 @@
+FROM node:22-alpine AS web-build
+ARG APP_VERSION=2.0.0
+ARG GIT_COMMIT=local
+ENV APP_VERSION=${APP_VERSION}
+ENV GIT_COMMIT=${GIT_COMMIT}
+WORKDIR /src/web
+COPY src/Frpm.Web/package.json src/Frpm.Web/package-lock.json ./
+RUN npm ci
+COPY src/Frpm.Web ./
+RUN npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY NuGet.Config Frpm.slnx Directory.Build.props ./
 COPY src ./src
+COPY --from=web-build /src/Frpm/wwwroot ./src/Frpm/wwwroot
 RUN dotnet restore src/Frpm/Frpm.csproj
 RUN dotnet publish src/Frpm/Frpm.csproj -c Release --no-restore -o /app/publish
 

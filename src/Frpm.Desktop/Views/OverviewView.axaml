@@ -1,0 +1,278 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Frpm.Desktop.ViewModels"
+             x:Class="Frpm.Desktop.Views.OverviewView"
+             x:DataType="vm:OverviewViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="18" Margin="0,0,0,12">
+      <!-- Page Header -->
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Text="运行概览" Classes="pageTitle" />
+          <TextBlock Text="实时掌握隧道健康、今日流量、供应商配额与 CLI 运行环境" Classes="pageSubtitle" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="同步全部" Classes="secondary" Command="{Binding SyncAllCommand}" />
+          <Button Content="+ 新建隧道" Classes="primary" Command="{Binding NavigateToCommand}" CommandParameter="tunnels" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Onboarding Progress Banner -->
+      <Border Classes="card" IsVisible="{Binding NeedsOnboarding}" BorderBrush="{DynamicResource FrpmAccentBrush}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="快速开始使用 FRPM" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FrpmInkBrush}" />
+            <TextBlock Text="按以下 3 个步骤完成内网穿透部署" Classes="muted" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Content="1. 添加供应商账号" Classes="secondary" Command="{Binding NavigateToCommand}" CommandParameter="providers" />
+            <Button Content="2. 安装 frpc" Classes="secondary" Command="{Binding NavigateToCommand}" CommandParameter="cli" />
+            <Button Content="3. 创建隧道" Classes="primary" Command="{Binding NavigateToCommand}" CommandParameter="tunnels" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 4 KPI Cards -->
+      <UniformGrid Columns="4" ColumnSpacing="12">
+        <Border Classes="kpiCard">
+          <StackPanel Spacing="6">
+            <TextBlock Text="运行中隧道" Classes="muted" />
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+              <TextBlock Text="{Binding RunningCount}" Classes="kpiValue" />
+              <TextBlock Text="{Binding TunnelCount, StringFormat='/ {0} 条'}" Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+            </StackPanel>
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding RunningPercent}" Height="4" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="kpiCard">
+          <StackPanel Spacing="6">
+            <TextBlock Text="今日总流量" Classes="muted" />
+            <TextBlock Text="{Binding TodayTrafficTotal}" Classes="kpiValue" />
+            <TextBlock Text="{Binding TodayTrafficBreakdown}" Classes="muted" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="kpiCard">
+          <StackPanel Spacing="6">
+            <TextBlock Text="异常与待关注" Classes="muted" />
+            <TextBlock Text="{Binding IssueCount}" Classes="kpiValue" />
+            <TextBlock Text="{Binding IssueSummary}" Classes="muted" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="kpiCard">
+          <StackPanel Spacing="6">
+            <TextBlock Text="供应商与 CLI 就绪" Classes="muted" />
+            <TextBlock Text="{Binding CliReadinessSummary}" Classes="kpiValue" />
+            <TextBlock Text="{Binding PlatformSummary}" Classes="muted" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- Main Row: Featured Tunnels (Left) + Provider Quotas (Right) -->
+      <Grid ColumnDefinitions="2*,1*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="card" Padding="0">
+          <StackPanel>
+            <Border BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="活跃与异常隧道" Classes="sectionTitle" />
+                  <TextBlock Text="异常隧道置顶显示，可直接复制地址、启停或查看日志" Classes="muted" FontSize="11" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="全部隧道 →" Classes="ghost"
+                        Command="{Binding NavigateToCommand}" CommandParameter="tunnels" />
+              </Grid>
+            </Border>
+
+            <TextBlock Text="当前没有运行中或异常的隧道，前往「隧道」页启动或创建。"
+                       Classes="muted" Margin="16,24" HorizontalAlignment="Center"
+                       IsVisible="{Binding !FeaturedTunnels.Count}" />
+
+            <ItemsControl ItemsSource="{Binding FeaturedTunnels}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OverviewTunnelRow">
+                  <Border Classes="listRow">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <StackPanel Spacing="3">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource FrpmInkBrush}" />
+                          <Border Classes="pill">
+                            <TextBlock Text="{Binding TypeBadge}" FontSize="10" Classes="mono" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+                          </Border>
+                          <TextBlock Text="{Binding ProviderText}" Classes="muted" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{Binding PublicAddress}" Classes="mono" Foreground="{DynamicResource FrpmSecondaryInkBrush}"
+                                     IsVisible="{Binding HasPublicAddress}" />
+                          <TextBlock Text="{Binding TodayTrafficText}" Classes="muted" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource FrpmDangerBrush}" FontSize="11"
+                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding HasError}" />
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button Content="复制" Classes="ghost" IsVisible="{Binding HasPublicAddress}"
+                                Command="{ReflectionBinding $parent[UserControl].DataContext.CopyAddressCommand}"
+                                CommandParameter="{Binding PublicAddress}" />
+                        <Button Content="日志" Classes="ghost"
+                                Command="{ReflectionBinding $parent[UserControl].DataContext.OpenTunnelLogsCommand}"
+                                CommandParameter="{Binding Id}" />
+                        <Button Content="{Binding ActionLabel}" Classes="secondary"
+                                Command="{ReflectionBinding $parent[UserControl].DataContext.ToggleTunnelCommand}"
+                                CommandParameter="{Binding}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Provider Quotas -->
+        <Border Grid.Column="1" Classes="card" Padding="0">
+          <StackPanel>
+            <Border BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="供应商配额与同步" Classes="sectionTitle" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="管理 →" Classes="ghost"
+                        Command="{Binding NavigateToCommand}" CommandParameter="providers" />
+              </Grid>
+            </Border>
+
+            <TextBlock Text="尚未添加供应商账号" Classes="muted" Margin="16,24" HorizontalAlignment="Center"
+                       IsVisible="{Binding !Accounts.Count}" />
+
+            <ItemsControl ItemsSource="{Binding Accounts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OverviewAccountRow">
+                  <Border Classes="listRow">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource FrpmInkBrush}" />
+                          <Border Classes="pill" IsVisible="{Binding HasRole}">
+                            <TextBlock Text="{Binding RoleBadge}" FontSize="10" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+                          </Border>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="同步" Classes="ghost"
+                                Command="{ReflectionBinding $parent[UserControl].DataContext.SyncAccountCommand}"
+                                CommandParameter="{Binding Id}" />
+                      </Grid>
+                      <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="11" />
+                      <StackPanel Spacing="3" IsVisible="{Binding HasQuota}">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="流量配额" Classes="muted" FontSize="11" />
+                          <TextBlock Grid.Column="1" Text="{Binding QuotaText}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+                        </Grid>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding QuotaPercent}" Height="4" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding BandwidthText}" Classes="muted" FontSize="11" IsVisible="{Binding HasBandwidth}" />
+                      <TextBlock Text="{Binding SyncError}" Foreground="{DynamicResource FrpmDangerBrush}" FontSize="11"
+                                 TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSyncError}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Bottom Row: Recent Runs + Environment & Quick Actions -->
+      <Grid ColumnDefinitions="7*,5*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="card" Padding="0">
+          <StackPanel>
+            <Border BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="近期运行动态" Classes="sectionTitle" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="日志工作台 →" Classes="ghost"
+                        Command="{Binding NavigateToCommand}" CommandParameter="runs" />
+              </Grid>
+            </Border>
+
+            <TextBlock Text="暂无运行历史记录" Classes="muted" Margin="16,20" HorizontalAlignment="Center"
+                       IsVisible="{Binding !RecentRuns.Count}" />
+
+            <ItemsControl ItemsSource="{Binding RecentRuns}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OverviewRunRow">
+                  <Border Classes="listRow">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource FrpmInkBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="11"
+                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSummary}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="{Binding StatusBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding TimeText}" Classes="muted" FontSize="11" VerticalAlignment="Center" />
+                        <Button Content="查看" Classes="ghost"
+                                Command="{ReflectionBinding $parent[UserControl].DataContext.OpenRunCommand}"
+                                CommandParameter="{Binding Id}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="运行环境与快捷操作" Classes="sectionTitle" />
+              <TextBlock Grid.Column="1" Text="{Binding AppVersionText}" Classes="mono" Foreground="{DynamicResource FrpmMutedBrush}" />
+            </Grid>
+
+            <UniformGrid Columns="2" ColumnSpacing="10">
+              <Border Classes="subtleBox">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="宿主机平台" Classes="muted" FontSize="11" />
+                  <TextBlock Text="{Binding PlatformSummary}" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource FrpmInkBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="subtleBox">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="运行时长" Classes="muted" FontSize="11" />
+                  <TextBlock Text="{Binding UptimeText}" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource FrpmInkBrush}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <StackPanel Spacing="6" IsVisible="{Binding CliReadiness.Count}">
+              <TextBlock Text="CLI 激活状态" Classes="muted" FontSize="11" />
+              <ItemsControl ItemsSource="{Binding CliReadiness}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CliReadinessBadge">
+                    <Border Classes="pill" Margin="0,0,6,6">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="6" Height="6" Fill="{Binding DotBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource FrpmInkBrush}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+              <Button Content="启动全部隧道" Classes="secondary" Command="{Binding StartAllCommand}" />
+              <Button Content="停止全部隧道" Classes="secondary" Command="{Binding StopAllCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

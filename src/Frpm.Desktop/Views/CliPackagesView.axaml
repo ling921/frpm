@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Frpm.Desktop.ViewModels"
+             x:Class="Frpm.Desktop.Views.CliPackagesView"
+             x:DataType="vm:CliPackagesViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Text="CLI 版本" Classes="pageTitle" />
+          <TextBlock Text="按当前本机平台安装并切换各供应商专用的 frpc 客户端" Classes="pageSubtitle" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="直链安装" Classes="secondary" Command="{Binding InstallFromUrlCommand}" />
+          <Button Content="上传本地安装包" Classes="primary" Command="{Binding UploadLocalFileCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Official Download Recommendations -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{Binding PlatformBanner}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FrpmInkBrush}" />
+          <ItemsControl ItemsSource="{Binding Guides}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="10" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CliGuideCardViewModel">
+                <Border Classes="subtleBox">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding ProviderLabel}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource FrpmInkBrush}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Content="官方下载 ↗" Classes="ghost" Padding="6,2"
+                              Command="{ReflectionBinding $parent[UserControl].DataContext.OpenOfficialUrlCommand}"
+                              CommandParameter="{Binding OfficialUrl}" />
+                    </Grid>
+                    <TextBlock Text="{Binding RecommendationText}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ExpectedFileName}" Classes="mono" FontSize="10" Foreground="{DynamicResource FrpmMutedBrush}"
+                               TextTrimming="CharacterEllipsis" IsVisible="{Binding HasFileName}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Installed Packages -->
+      <Border Classes="card" Padding="0">
+        <StackPanel>
+          <Border BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+            <TextBlock Text="已安装版本" Classes="sectionTitle" />
+          </Border>
+
+          <TextBlock Text="尚未安装任何 frpc 软件包，请从上方官方下载页获取后上传。"
+                     Classes="muted" Margin="24" HorizontalAlignment="Center"
+                     IsVisible="{Binding IsEmpty}" />
+
+          <ItemsControl ItemsSource="{Binding Packages}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CliPackageRowViewModel">
+                <Border Classes="listRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="3">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ProviderLabel}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource FrpmInkBrush}" />
+                        <TextBlock Text="{Binding Version}" Classes="mono" Foreground="{DynamicResource FrpmSecondaryInkBrush}" VerticalAlignment="Center" />
+                        <Border Classes="pill" IsVisible="{Binding IsActive}">
+                          <TextBlock Text="当前激活" FontSize="10" Foreground="{DynamicResource FrpmRunningBrush}" FontWeight="SemiBold" />
+                        </Border>
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="14">
+                        <TextBlock Text="{Binding PlatformText}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmMutedBrush}" />
+                        <TextBlock Text="{Binding ShaShort, StringFormat='SHA-256: {0}'}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmMutedBrush}" />
+                        <TextBlock Text="{Binding InstalledAtText}" Classes="muted" FontSize="11" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding CanManage}">
+                      <Button Content="设为活动版本" Classes="secondary"
+                              Command="{ReflectionBinding $parent[UserControl].DataContext.ActivateCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Content="删除版本" Classes="danger"
+                              Command="{ReflectionBinding $parent[UserControl].DataContext.DeleteCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
