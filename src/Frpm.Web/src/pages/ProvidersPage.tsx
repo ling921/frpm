@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { api } from '@/api/client';
 import { useConfirm } from '@/context/ConfirmContext';
 import type { BuiltInProviderDefinition, ProviderAccountModel, ProviderType } from '@/api/types';
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select, StatusDot } from '@/components/ui/primitives';
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, PasswordInput, Select, StatusDot } from '@/components/ui/primitives';
 import { formatBandwidth, formatBytes, formatRelativeTime, providerLabel } from '@/lib/format';
 
 export function ProvidersPage() {
@@ -341,8 +341,7 @@ export function ProvidersPage() {
             label="访问令牌 (Access Token)"
             hint={editing ? '留空表示保持原有令牌不变' : '请从对应供应商控制台获取 API Token'}
           >
-            <Input
-              type="password"
+            <PasswordInput
               value={accessToken}
               onChange={(e) => setAccessToken(e.target.value)}
               placeholder={editing ? '••••••••（留空不变）' : '输入访问令牌'}
@@ -357,8 +356,7 @@ export function ProvidersPage() {
                   <Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="OAuth Client ID" />
                 </Field>
                 <Field label="Client Secret">
-                  <Input
-                    type="password"
+                  <PasswordInput
                     value={clientSecret}
                     onChange={(e) => setClientSecret(e.target.value)}
                     placeholder={editing?.hasClientSecret ? '已保存（留空不变）' : '可选'}

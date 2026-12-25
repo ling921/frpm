@@ -4,7 +4,7 @@ import { KeyRound, LogOut, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, Field, Input } from '@/components/ui/primitives';
+import { Button, Card, Field, PasswordInput } from '@/components/ui/primitives';
 
 export function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -64,8 +64,7 @@ export function ChangePasswordPage() {
             )}
 
             <Field label="当前密码" required>
-              <Input
-                type="password"
+              <PasswordInput
                 autoFocus
                 autoComplete="current-password"
                 value={currentPassword}
@@ -75,8 +74,7 @@ export function ChangePasswordPage() {
             </Field>
 
             <Field label="新密码" hint="至少 8 位字符，建议包含字母与数字" required>
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -85,8 +83,7 @@ export function ChangePasswordPage() {
             </Field>
 
             <Field label="确认新密码" required>
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

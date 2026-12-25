@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, Field, Input } from '@/components/ui/primitives';
+import { Button, Card, Field, Input, PasswordInput } from '@/components/ui/primitives';
 
 export function LoginPage() {
   const [userName, setUserName] = useState('admin');
@@ -61,8 +61,7 @@ export function LoginPage() {
             </Field>
 
             <Field label="密码" required>
-              <Input
-                type="password"
+              <PasswordInput
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

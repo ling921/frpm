@@ -100,8 +100,27 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+static void ApplyStaticCacheHeaders(Microsoft.AspNetCore.StaticFiles.StaticFileResponseContext ctx)
+{
+    var path = ctx.Context.Request.Path.Value ?? string.Empty;
+    if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    }
+    else if (ctx.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/", StringComparison.Ordinal))
+    {
+        ctx.Context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+        ctx.Context.Response.Headers.Pragma = "no-cache";
+        ctx.Context.Response.Headers.Expires = "0";
+    }
+}
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ApplyStaticCacheHeaders
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -140,6 +159,9 @@ app.MapFrpmApi();
 app.MapHealthChecks("/health");
 
 // SPA fallback for client-side routes (non-/api, non-/oauth, non-/health)
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", new StaticFileOptions
+{
+    OnPrepareResponse = ApplyStaticCacheHeaders
+});
 
 app.Run();
