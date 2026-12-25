@@ -210,8 +210,10 @@ internal sealed partial class MainWindow : Window
         var nameBox = new TextBox { Text = editing?.DisplayName ?? "", Watermark = "例如：主账号" };
         var urlBox = new TextBox { Text = editing?.ApiBaseUrl ?? providers[0].DefaultApiBaseUrl };
         var tokenBox = new TextBox { PasswordChar = '•', Watermark = editing is null ? "输入 API Access Token" : "留空表示保持原有令牌不变" };
+        tokenBox.Classes.Add("revealPasswordButton");
         var clientIdBox = new TextBox { Text = editing?.ClientId ?? "", Watermark = "LoliaFrp OAuth Client ID（可选）" };
         var clientSecretBox = new TextBox { PasswordChar = '•', Watermark = editing?.HasClientSecret == true ? "已保存（留空不变）" : "OAuth Client Secret（可选）" };
+        clientSecretBox.Classes.Add("revealPasswordButton");
         var enabledCheck = new CheckBox { Content = "启用此账号并参与后台自动同步", IsChecked = editing?.Enabled ?? true };
 
         typeBox.SelectionChanged += (_, _) =>

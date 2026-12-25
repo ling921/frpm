@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { api } from '@/api/client';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, Field, Input } from '@/components/ui/primitives';
+import { Button, Card, Field, Input, PasswordInput } from '@/components/ui/primitives';
 import { formatDateTime, formatUptime } from '@/lib/format';
 
 const ACCENT_PRESETS = [
@@ -284,22 +284,19 @@ export function SettingsPage() {
           <p className="text-xs text-ink-muted">修改密码后，其他已登录设备上的会话将自动失效。</p>
 
           <Field label="当前密码" required>
-            <Input
-              type="password"
+            <PasswordInput
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
           </Field>
           <Field label="新密码" hint="至少 8 位字符" required>
-            <Input
-              type="password"
+            <PasswordInput
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </Field>
           <Field label="确认新密码" required>
-            <Input
-              type="password"
+            <PasswordInput
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />

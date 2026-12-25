@@ -1,0 +1,4 @@
+{
+  "zh-cn": "改进：为 Web 端与桌面端的所有密码和令牌输入框新增查看明文（眼睛图标）切换按钮。\n修复：优化 Web 控制台静态资源缓存策略，为 index.html 与 SPA 路由下发 no-cache 响应头、为带哈希的静态资源下发 immutable 长缓存，解决更新版本后需强制刷新才能生效的问题。",
+  "en-us": "Improved: Added show/hide password toggle buttons to all password and token inputs across Web and Desktop.\nFixed: Configured no-cache headers for index.html and SPA fallback routes while keeping immutable long-term caching for content-hashed assets, preventing stale UI after upgrades."
+}
