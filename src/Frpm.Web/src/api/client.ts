@@ -51,12 +51,17 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     try {
       const text = await res.text();
       if (text) {
-        try {
-          const parsed = JSON.parse(text);
-          message = parsed.detail || parsed.message || parsed.title || text;
-          code = parsed.code;
-        } catch {
-          message = text;
+        const trimmed = text.trimStart();
+        if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<!doctype') || trimmed.startsWith('<html')) {
+          message = `网关或隧道返回异常页面 (HTTP ${res.status})；若刚切换了当前访问所依赖的 CLI 版本，请稍等几秒后刷新页面。`;
+        } else {
+          try {
+            const parsed = JSON.parse(text);
+            message = parsed.detail || parsed.message || parsed.title || text;
+            code = parsed.code;
+          } catch {
+            message = text.length > 240 ? `${text.slice(0, 240)}…` : text;
+          }
         }
       }
     } catch {

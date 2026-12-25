@@ -142,6 +142,78 @@ public sealed class CliPackageLifecycleTests : IDisposable
         public HttpClient CreateClient(string name) => new();
     }
 
+    [Fact]
+    public async Task Activate_completes_and_restarts_all_tunnels_even_when_request_token_is_canceled_mid_stop()
+    {
+        var (_, factory) = await CreateManagerAsync();
+        using var requestCts = new CancellationTokenSource();
+        var supervisor = new CancelingSupervisor(requestCts);
+        var manager = new CliPackageManager(
+            factory,
+            new UnusedHttpClientFactory(),
+            supervisor,
+            Microsoft.Extensions.Options.Options.Create(new FrpmStorageOptions { DataDirectory = Path.Combine(_testDirectory, "data") }));
+
+        var oldPkg = await InstallAsync(manager, "1.0.0", 1, replaceExisting: false);
+        var newPkg = await InstallAsync(manager, "2.0.0", 2, replaceExisting: false);
+        await manager.ActivateAsync(oldPkg.Id, false, CancellationToken.None);
+
+        Guid tunnel1Id;
+        Guid tunnel2Id;
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            var account = new ProviderAccount
+            {
+                ProviderType = ProviderType.LoliaFrp,
+                DisplayName = "lolia",
+                ApiBaseUrl = "https://example.test",
+                ProtectedCredentials = "secret"
+            };
+            var t1 = new Tunnel { ProviderAccount = account, RemoteId = "1", Name = "home", Type = "http", DesiredState = TunnelDesiredState.Running };
+            var t2 = new Tunnel { ProviderAccount = account, RemoteId = "2", Name = "ssh", Type = "tcp", DesiredState = TunnelDesiredState.Running };
+            db.AddRange(account, t1, t2);
+            await db.SaveChangesAsync();
+            tunnel1Id = t1.Id;
+            tunnel2Id = t2.Id;
+        }
+
+        await manager.ActivateAsync(newPkg.Id, restartRunningTunnels: true, requestCts.Token);
+
+        Assert.True(requestCts.IsCancellationRequested);
+        Assert.Equal(2, supervisor.Stopped.Count);
+        Assert.Equal(2, supervisor.Started.Count);
+        Assert.Contains(tunnel1Id, supervisor.Started);
+        Assert.Contains(tunnel2Id, supervisor.Started);
+
+        await using var verifyDb = await factory.CreateDbContextAsync();
+        Assert.True((await verifyDb.CliPackages.SingleAsync(x => x.Id == newPkg.Id)).IsActive);
+        Assert.False((await verifyDb.CliPackages.SingleAsync(x => x.Id == oldPkg.Id)).IsActive);
+    }
+
+    private sealed class CancelingSupervisor(CancellationTokenSource requestCts) : ITunnelProcessSupervisor
+    {
+        public List<Guid> Stopped { get; } = [];
+        public List<Guid> Started { get; } = [];
+
+        public Task StopAsync(Guid tunnelId, string reason, CancellationToken cancellationToken = default)
+        {
+            Stopped.Add(tunnelId);
+            // Simulate HTTP client disconnecting when the first tunnel (carrying the web request) stops.
+            requestCts.Cancel();
+            return Task.CompletedTask;
+        }
+
+        public Task StartAsync(Guid tunnelId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Started.Add(tunnelId);
+            return Task.CompletedTask;
+        }
+
+        public Task StopAllAsync(string reason, bool preserveDesiredState = false, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RestoreAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
     private sealed class NoOpSupervisor : ITunnelProcessSupervisor
     {
         public Task StartAsync(Guid tunnelId, CancellationToken cancellationToken = default) => Task.CompletedTask;

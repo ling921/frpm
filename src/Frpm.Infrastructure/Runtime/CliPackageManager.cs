@@ -212,20 +212,47 @@ public sealed class CliPackageManager(
 
     public async Task ActivateAsync(Guid packageId, bool restartRunningTunnels, CancellationToken cancellationToken)
     {
-        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var package = await db.CliPackages.SingleOrDefaultAsync(x => x.Id == packageId && x.DeletedAt == null, cancellationToken)
+        // Once CLI activation begins, do not let an HTTP client disconnect (e.g. when upgrading
+        // the very tunnel carrying the admin request) abort mid-way and leave tunnels stopped.
+        using var activationTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var ct = activationTimeout.Token;
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(ct);
+        var package = await db.CliPackages.SingleOrDefaultAsync(x => x.Id == packageId && x.DeletedAt == null, ct)
             ?? throw new KeyNotFoundException("CLI 包不存在。");
         var running = restartRunningTunnels
-            ? await db.Tunnels.Include(x => x.ProviderAccount).Where(x => x.ProviderAccount.ProviderType == package.ProviderType && x.DesiredState == TunnelDesiredState.Running).Select(x => x.Id).ToListAsync(cancellationToken)
+            ? await db.Tunnels.Include(x => x.ProviderAccount)
+                .Where(x => x.ProviderAccount.ProviderType == package.ProviderType && x.DesiredState == TunnelDesiredState.Running)
+                .Select(x => x.Id)
+                .ToListAsync(ct)
             : [];
-        foreach (var tunnelId in running) await supervisor.StopAsync(tunnelId, "切换 CLI 版本。", cancellationToken);
 
+        // Mark the new CLI active first so any subsequent start/recovery uses the new package.
         await db.CliPackages.Where(x => x.ProviderType == package.ProviderType && x.OperatingSystem == package.OperatingSystem && x.Architecture == package.Architecture && x.DeletedAt == null)
-            .ExecuteUpdateAsync(update => update.SetProperty(x => x.IsActive, false), cancellationToken);
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.IsActive, false), ct);
         package.IsActive = true;
         db.CliPackages.Update(package);
-        await db.SaveChangesAsync(cancellationToken);
-        foreach (var tunnelId in running) await supervisor.StartAsync(tunnelId, cancellationToken);
+        await db.SaveChangesAsync(ct);
+
+        List<string>? restartErrors = null;
+        foreach (var tunnelId in running)
+        {
+            try
+            {
+                await supervisor.StopAsync(tunnelId, "切换 CLI 版本。", ct);
+                await supervisor.StartAsync(tunnelId, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                restartErrors ??= [];
+                restartErrors.Add(ex.Message);
+            }
+        }
+
+        if (restartErrors is { Count: > 0 })
+        {
+            throw new InvalidOperationException($"CLI 已激活，但部分隧道重启失败：{string.Join("；", restartErrors)}");
+        }
     }
 
     public async Task DeleteAsync(Guid packageId, CancellationToken cancellationToken)

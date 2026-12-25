@@ -1,0 +1,4 @@
+{
+  "zh-cn": "修复：修复通过被管理的隧道远程上传或切换 CLI 版本时，因 HTTP 连接随隧道停止而断开导致激活与重启流程中途取消的问题。\n改进：优化 Web 端在网关或穿透服务端返回 HTML 错误页时的报错提示，避免直接展示原始网页源码。",
+  "en-us": "Fixed: Resolved an issue where uploading or activating a CLI package over a managed tunnel could abort mid-way when the HTTP request disconnected, leaving tunnels stopped.\nImproved: Display a concise friendly message in the Web console instead of raw HTML when a proxy or tunnel gateway returns an HTML error page."
+}
