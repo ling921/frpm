@@ -37,9 +37,7 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-canvas px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="mx-auto w-11 h-11 rounded-2xl bg-accent flex items-center justify-center text-white font-bold text-lg shadow-sm">
-            F
-          </div>
+          <img src="/frpm-mark.svg" alt="FRPM" className="mx-auto w-11 h-11 rounded-2xl shadow-sm" />
           <h1 className="text-xl font-semibold tracking-tight text-ink">登录 FRPM 控制台</h1>
           <p className="text-xs text-ink-muted">集中管理第三方 FRP 供应商、隧道与本地 CLI</p>
         </div>

@@ -1,0 +1,4 @@
+{
+  "zh-cn": "改进：新增 ELF / PE 可执行文件头真实架构解析，上传或安装 CLI 时严格校验架构是否与当前运行平台匹配（避免在 WSL2 / QEMU 兼容环境下误装异构架构包），并在 CLI 列表展示文件真实架构。\n改进：Web 端侧边栏、登录页与桌面端标题栏统一替换为正式 FRPM 品牌 Logo。",
+  "en-us": "Improved: Added ELF/PE executable header architecture detection to strictly validate uploaded CLI binaries against the host CPU architecture (preventing accidental cross-architecture installs under WSL2/QEMU emulation) and display each installed package's true binary architecture.\nImproved: Replaced placeholder 'F' badges with the official FRPM brand logo across Web sidebar, login page, and Desktop title bar."
+}

@@ -18,9 +18,20 @@ public sealed class CliPackageService(
     public async Task<IReadOnlyList<CliPackageModel>> GetListAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.CliPackages.AsNoTracking().Where(x => x.DeletedAt == null).OrderBy(x => x.ProviderType).ThenByDescending(x => x.InstalledAt)
-            .ProjectToType<CliPackageModel>()
+        var packages = await db.CliPackages.AsNoTracking()
+            .Where(x => x.DeletedAt == null)
+            .OrderBy(x => x.ProviderType)
+            .ThenByDescending(x => x.InstalledAt)
             .ToListAsync(cancellationToken);
+
+        return packages.Select(pkg =>
+        {
+            var model = mapper.Map<CliPackageModel>(pkg);
+            var detected = CliPackageManager.TryDetectBinaryPlatform(pkg.ExecutablePath);
+            return detected is { } real
+                ? model with { OperatingSystem = real.OperatingSystem, Architecture = real.Architecture }
+                : model;
+        }).ToList();
     }
 
     public async Task<CliPackageModel> InstallFromUrlAsync(InstallCliFromUrlRequest request, CancellationToken cancellationToken = default)
