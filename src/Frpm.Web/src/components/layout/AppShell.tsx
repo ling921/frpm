@@ -61,9 +61,7 @@ export function AppShell() {
     <div className="flex flex-col h-full">
       <div className={cn('h-14 flex items-center border-b border-line px-3.5', compact ? 'justify-center' : 'justify-between')}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white font-bold text-xs shadow-xs shrink-0">
-            F
-          </div>
+          <img src="/frpm-mark.svg" alt="FRPM" className="w-7 h-7 rounded-lg shrink-0 shadow-xs" />
           {!compact && (
             <div className="min-w-0">
               <div className="text-sm font-semibold tracking-tight text-ink leading-none">FRPM</div>

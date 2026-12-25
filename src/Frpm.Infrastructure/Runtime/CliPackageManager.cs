@@ -5,6 +5,7 @@ using Frpm.Infrastructure.Options;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using System.Buffers.Binary;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -364,6 +365,86 @@ public sealed class CliPackageManager(
             var format = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "Windows PE" : "Linux ELF";
             throw new InvalidOperationException($"CLI 可执行文件不是有效的 {format} 文件。");
         }
+
+        var detected = TryDetectBinaryPlatform(executable);
+        if (detected is { Architecture: { Length: > 0 } detectedArch })
+        {
+            var hostOs = TunnelProcessSupervisor.CurrentOs();
+            var hostArch = TunnelProcessSupervisor.CurrentArchitecture();
+            if (!string.Equals(detectedArch, hostArch, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"CLI 可执行文件架构为 {detected.Value.OperatingSystem}/{detectedArch}，与当前运行平台 {hostOs}/{hostArch} 不匹配，请下载对应架构版本。");
+            }
+        }
+    }
+
+    internal static (string OperatingSystem, string Architecture)? TryDetectBinaryPlatform(string executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
+            return null;
+
+        try
+        {
+            using var stream = new FileStream(executablePath, FileMode.Open, FileAccess.Read, FileShare.Read, 128, FileOptions.SequentialScan);
+            Span<byte> head = stackalloc byte[64];
+            var read = stream.Read(head);
+
+            // Linux / Unix ELF header
+            if (read >= 20 && head[0] == 0x7f && head[1] == (byte)'E' && head[2] == (byte)'L' && head[3] == (byte)'F')
+            {
+                var is64 = head[4] == 2;
+                var isBigEndian = head[5] == 2;
+                var machine = isBigEndian
+                    ? BinaryPrimitives.ReadUInt16BigEndian(head.Slice(18, 2))
+                    : BinaryPrimitives.ReadUInt16LittleEndian(head.Slice(18, 2));
+                var arch = machine switch
+                {
+                    0x03 => "386",
+                    0x3E => "amd64",
+                    0x28 => "arm",
+                    0xB7 => "arm64",
+                    0x102 => "loong64",
+                    0xF3 => is64 ? "riscv64" : "riscv32",
+                    _ => null
+                };
+                return arch is null ? null : ("linux", arch);
+            }
+
+            // Windows PE header
+            if (read >= 64 && head[0] == (byte)'M' && head[1] == (byte)'Z')
+            {
+                var peOffset = BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(60, 4));
+                if (peOffset < 64 || peOffset > 1024 * 1024 || peOffset + 6 > stream.Length)
+                    return null;
+
+                stream.Seek(peOffset, SeekOrigin.Begin);
+                Span<byte> peSig = stackalloc byte[6];
+                if (stream.Read(peSig) < 6)
+                    return null;
+                if (peSig[0] != (byte)'P' || peSig[1] != (byte)'E' || peSig[2] != 0 || peSig[3] != 0)
+                    return null;
+
+                var machine = BinaryPrimitives.ReadUInt16LittleEndian(peSig.Slice(4, 2));
+                var arch = machine switch
+                {
+                    0x014C => "386",
+                    0x8664 => "amd64",
+                    0x01C0 or 0x01C4 => "arm",
+                    0xAA64 => "arm64",
+                    _ => null
+                };
+                return arch is null ? null : ("windows", arch);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+
+        return null;
     }
 
     internal static string ExtractGZip(string archivePath, string destination, string fileName)
