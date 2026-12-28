@@ -514,52 +514,24 @@ public sealed class TunnelProcessSupervisor(
 
     private static void InspectLine(ManagedProcess managed, string line)
     {
-        if (line.Contains("start proxy success", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("login to server success", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("proxy added", StringComparison.OrdinalIgnoreCase))
+        var result = TunnelLogInspector.Inspect(line);
+        switch (result.Kind)
         {
-            managed.HasConnected = true;
-            return;
-        }
-
-        if (line.Contains("隧道当前在线", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("API 错误: 隧道当前在线", StringComparison.OrdinalIgnoreCase))
-        {
-            managed.IsOnlineConflict = true;
-            managed.LastErrorLine = "远端隧道当前在线，存在残留会话";
-            TriggerProcessKill(managed);
-            return;
-        }
-
-        if (line.Contains("获取隧道", StringComparison.OrdinalIgnoreCase) && line.Contains("配置失败", StringComparison.OrdinalIgnoreCase))
-        {
-            managed.LastErrorLine = "获取隧道配置失败";
-            TriggerProcessKill(managed);
-            return;
-        }
-
-        if (line.Contains("请使用“生成启动配置”", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("请使用生成启动配置", StringComparison.OrdinalIgnoreCase))
-        {
-            managed.LastErrorLine = "提示需在控制台生成启动配置";
-            TriggerProcessKill(managed);
-            return;
-        }
-
-        if (line.Contains("authorization failed", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("token is not valid", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("token invalid", StringComparison.OrdinalIgnoreCase))
-        {
-            managed.LastErrorLine = "FRP 认证失败，请检查密钥";
-            TriggerProcessKill(managed);
-            return;
-        }
-
-        if (line.Contains("ERR", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("error", StringComparison.OrdinalIgnoreCase) ||
-            line.Contains("failed", StringComparison.OrdinalIgnoreCase))
-        {
-            managed.LastErrorLine ??= line;
+            case TunnelLogInspectionKind.Connected:
+                managed.HasConnected = true;
+                return;
+            case TunnelLogInspectionKind.OnlineConflict:
+                managed.IsOnlineConflict = true;
+                managed.LastErrorLine = result.ErrorMessage;
+                TriggerProcessKill(managed);
+                return;
+            case TunnelLogInspectionKind.FatalError:
+                managed.LastErrorLine = result.ErrorMessage;
+                TriggerProcessKill(managed);
+                return;
+            case TunnelLogInspectionKind.Error:
+                managed.LastErrorLine ??= result.ErrorMessage ?? line;
+                return;
         }
     }
 
@@ -704,4 +676,93 @@ internal static partial class ProcessLogFormatter
     private static partial System.Text.RegularExpressions.Regex TerminalSequenceRegex();
 
     internal static string RemoveTerminalSequences(string value) => TerminalSequenceRegex().Replace(value, "");
+}
+
+internal enum TunnelLogInspectionKind
+{
+    None,
+    Connected,
+    OnlineConflict,
+    FatalError,
+    Error
+}
+
+internal readonly record struct TunnelLogInspectionResult(TunnelLogInspectionKind Kind, string? ErrorMessage = null);
+
+internal static partial class TunnelLogInspector
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"启动\s*\[[^\]]+\]\s*隧道\s*\[[^\]]+\]\s*成功")]
+    private static partial System.Text.RegularExpressions.Regex ChineseTunnelStartedRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:\d{4}[-/]\d{2}[-/]\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+)?\[(?<level>E|ERR|ERROR|F|FATAL|PANIC|I|INFO|D|DEBUG|T|TRACE|W|WARN|WARNING)\](?:\s|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex LogLevelMarkerRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(?:err|error|errors|failed|fatal|panic)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ErrorKeywordRegex();
+
+    internal static TunnelLogInspectionResult Inspect(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.None);
+        }
+
+        // 1. Recognise connection / tunnel startup success (English & Chinese CLI variants).
+        if (line.Contains("start proxy success", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("login to server success", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("proxy added", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("登录节点成功", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("隧道启动成功", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("映射就绪", StringComparison.OrdinalIgnoreCase) ||
+            ChineseTunnelStartedRegex().IsMatch(line))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.Connected);
+        }
+
+        // 2. Recognise known actionable / fatal errors regardless of log level marker.
+        if (line.Contains("隧道当前在线", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("API 错误: 隧道当前在线", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.OnlineConflict, "远端隧道当前在线，存在残留会话");
+        }
+
+        if (line.Contains("获取隧道", StringComparison.OrdinalIgnoreCase) &&
+            line.Contains("配置失败", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.FatalError, "获取隧道配置失败");
+        }
+
+        if (line.Contains("请使用“生成启动配置”", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("请使用生成启动配置", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.FatalError, "提示需在控制台生成启动配置");
+        }
+
+        if (line.Contains("authorization failed", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("token is not valid", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("token invalid", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.FatalError, "FRP 认证失败，请检查密钥");
+        }
+
+        // 3. Explicit structured log level marker at the start of the line takes precedence
+        //    over keyword heuristics (and prevents tunnel names like [error] from matching).
+        var levelMatch = LogLevelMarkerRegex().Match(line);
+        if (levelMatch.Success)
+        {
+            var level = levelMatch.Groups["level"].Value.ToUpperInvariant();
+            return level is "E" or "ERR" or "ERROR" or "F" or "FATAL" or "PANIC"
+                ? new TunnelLogInspectionResult(TunnelLogInspectionKind.Error, line)
+                : new TunnelLogInspectionResult(TunnelLogInspectionKind.None);
+        }
+
+        // 4. Fallback for unstructured output: require word-boundary match so substrings
+        //    such as "terraria", "override", "interrupt", etc. never trigger false positives.
+        if (ErrorKeywordRegex().IsMatch(line))
+        {
+            return new TunnelLogInspectionResult(TunnelLogInspectionKind.Error, line);
+        }
+
+        return new TunnelLogInspectionResult(TunnelLogInspectionKind.None);
+    }
 }

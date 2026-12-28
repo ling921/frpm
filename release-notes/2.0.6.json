@@ -1,0 +1,4 @@
+{
+  "zh-cn": "修复：增强隧道日志错误与连接状态判断逻辑，避免包含 err 等子串的隧道名（如 terraria）被误判为错误并在 30 秒后被强杀退出；补全 ME Frp 与 SakuraFrp 等中文 CLI 连接成功日志识别。",
+  "en-us": "Fixed: Improved tunnel log error and connection detection to prevent tunnel names containing substrings like \"err\" (e.g., terraria) from being falsely flagged as errors and killed by the watchdog; added recognition for Chinese CLI connection success messages from providers such as ME Frp and SakuraFrp."
+}
