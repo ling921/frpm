@@ -66,8 +66,7 @@ $submissionJson = Invoke-RestMethod `
     -Method Post `
     -Uri "$baseApi/submissions" `
     -Headers $authHeaders `
-    -ContentType 'application/json' `
-    -Body '{}'
+    -ContentType 'application/json'
 $submission = $submissionJson | ConvertTo-Json -Depth 100 | ConvertFrom-Json -AsHashtable
 $submissionId = [string]$submission['id']
 $fileUploadUrl = [string]$submission['fileUploadUrl']
@@ -196,7 +195,6 @@ Invoke-RestMethod `
     -Method Post `
     -Uri "$baseApi/submissions/$submissionId/commit" `
     -Headers $authHeaders `
-    -ContentType 'application/json' `
-    -Body '{}' | Out-Null
+    -ContentType 'application/json' | Out-Null
 
 Write-Host "Microsoft Store submission $submissionId committed successfully!"
