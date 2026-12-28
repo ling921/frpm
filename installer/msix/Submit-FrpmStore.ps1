@@ -51,10 +51,14 @@ $authHeaders = @{
 
 Write-Host "2/6 Checking existing pending submissions for $ApplicationId..."
 $appInfo = Invoke-RestMethod -Method Get -Uri $baseApi -Headers $authHeaders
-if ($null -ne $appInfo.pendingApplicationSubmission -and -not [string]::IsNullOrWhiteSpace($appInfo.pendingApplicationSubmission.id)) {
-    $pendingId = $appInfo.pendingApplicationSubmission.id
-    Write-Host "    Deleting stale pending submission $pendingId..."
-    Invoke-RestMethod -Method Delete -Uri "$baseApi/submissions/$pendingId" -Headers $authHeaders | Out-Null
+$pendingProp = $appInfo.PSObject.Properties['pendingApplicationSubmission']
+if ($null -ne $pendingProp -and $null -ne $pendingProp.Value) {
+    $pendingIdProp = $pendingProp.Value.PSObject.Properties['id']
+    if ($null -ne $pendingIdProp -and -not [string]::IsNullOrWhiteSpace([string]$pendingIdProp.Value)) {
+        $pendingId = [string]$pendingIdProp.Value
+        Write-Host "    Deleting stale pending submission $pendingId..."
+        Invoke-RestMethod -Method Delete -Uri "$baseApi/submissions/$pendingId" -Headers $authHeaders | Out-Null
+    }
 }
 
 Write-Host "3/6 Creating new draft submission..."
@@ -117,7 +121,9 @@ if (-not $submission.ContainsKey('listings') -or $submission['listings'].Count -
 }
 
 foreach ($language in @($submission['listings'].Keys)) {
-    $baseListing = $submission['listings'][$language]['baseListing']
+    $listingEntry = $submission['listings'][$language]
+    if ($null -eq $listingEntry -or -not $listingEntry.ContainsKey('baseListing')) { continue }
+    $baseListing = $listingEntry['baseListing']
     if ($null -eq $baseListing) { continue }
 
     $notesText = if ($releaseNotes.ContainsKey($language)) { $releaseNotes[$language] } else { $releaseNotes['en-us'] }
@@ -129,7 +135,7 @@ foreach ($language in @($submission['listings'].Keys)) {
         $updatedImages = @()
         if ($baseListing.ContainsKey('images') -and $null -ne $baseListing['images']) {
             foreach ($img in $baseListing['images']) {
-                if ($img['imageType'] -eq 'Screenshot') {
+                if ($img.ContainsKey('imageType') -and $img['imageType'] -eq 'Screenshot') {
                     $img['fileStatus'] = 'PendingDelete'
                 }
                 $updatedImages += $img
