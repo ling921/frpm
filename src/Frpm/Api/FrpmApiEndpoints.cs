@@ -10,7 +10,7 @@ public static class FrpmApiEndpoints
 {
     public sealed record BatchTunnelIdsRequest(IReadOnlyCollection<Guid> TunnelIds);
     public sealed record SetAllTunnelsRequest(bool Running);
-    public sealed record CleanupLogsRequest(IReadOnlyCollection<Guid>? ExcludedRunIds);
+    public sealed record CleanupLogsRequest(IReadOnlyCollection<Guid>? ExcludedRunIds, Guid? TunnelId = null);
 
     public static IEndpointRouteBuilder MapFrpmApi(this IEndpointRouteBuilder endpoints)
     {
@@ -68,7 +68,7 @@ public static class FrpmApiEndpoints
         });
         logs.MapPost("/cleanup", async (CleanupLogsRequest? req, LogCleanupService cleanupService, CancellationToken ct) =>
         {
-            var (deleted, skipped) = await cleanupService.CleanupAsync(req?.ExcludedRunIds ?? [], ct);
+            var (deleted, skipped) = await cleanupService.CleanupAsync(req?.ExcludedRunIds ?? [], req?.TunnelId, ct);
             return Results.Ok(new LogCleanupResult(deleted, skipped));
         });
 

@@ -85,7 +85,7 @@ export function RunsPage() {
   }, [lines, autoScroll]);
 
   const cleanupMutation = useMutation({
-    mutationFn: () => api.logs.cleanup(selectedRunId ? [selectedRunId] : []),
+    mutationFn: () => api.logs.cleanup(selectedRunId ? [selectedRunId] : [], tunnelFilter || undefined),
     onSuccess: (res) => {
       toast.success(`已清理 ${res.deletedCount} 个历史日志文件`);
       queryClient.invalidateQueries({ queryKey: ['runs'] });
@@ -94,6 +94,9 @@ export function RunsPage() {
   });
 
   const selectedRun = runs.find((r) => r.id === selectedRunId) ?? null;
+  const selectedTunnelName = tunnelFilter
+    ? tunnels.find((t) => t.id === tunnelFilter)?.name
+    : undefined;
 
   const visibleLines = useMemo(() => {
     const q = logFilter.trim().toLowerCase();
@@ -132,7 +135,9 @@ export function RunsPage() {
             onClick={async () => {
               const ok = await confirm({
                 title: '清理历史日志',
-                description: '确定清理已结束的历史日志文件吗？当前正在查看和运行中的日志将被保留。',
+                description: selectedTunnelName
+                  ? `确定清理隧道「${selectedTunnelName}」已结束的历史日志文件吗？当前正在查看和运行中的日志将被保留。`
+                  : '确定清理全部隧道已结束的历史日志文件吗？当前正在查看和运行中的日志将被保留。',
                 confirmText: '开始清理',
               });
               if (ok) cleanupMutation.mutate();

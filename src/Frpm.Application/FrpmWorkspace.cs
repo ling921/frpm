@@ -44,8 +44,8 @@ public sealed class FrpmWorkspace(IServiceScopeFactory scopes) : IFrpmWorkspace
         UseAsync<Frpm.Infrastructure.Services.LogFileExportService>(s => s.CopyAsync(id, destination, ct));
     public Task ValidateLogExportDestinationAsync(string? path) =>
         UseAsync<Frpm.Infrastructure.Services.LogFileExportService>(s => { s.ValidateDestination(path); return Task.CompletedTask; });
-    public Task<(int Deleted, int Skipped)> CleanupLogsAsync(IReadOnlyCollection<Guid> excluded, CancellationToken ct = default) =>
-        UseAsync<Frpm.Infrastructure.Services.LogCleanupService, (int Deleted, int Skipped)>(s => s.CleanupAsync(excluded, ct));
+    public Task<(int Deleted, int Skipped)> CleanupLogsAsync(IReadOnlyCollection<Guid> excluded, Guid? tunnelId = null, CancellationToken ct = default) =>
+        UseAsync<Frpm.Infrastructure.Services.LogCleanupService, (int Deleted, int Skipped)>(s => s.CleanupAsync(excluded, tunnelId, ct));
     public Task<IReadOnlyList<CliPackageModel>> GetPackagesAsync(CancellationToken ct = default) => UseAsync<ICliPackageService, IReadOnlyList<CliPackageModel>>(s => s.GetListAsync(ct));
     public Task<CliPackageModel> InstallCliAsync(InstallCliFromUrlRequest request, CancellationToken ct = default) => UseAsync<ICliPackageService, CliPackageModel>(s => s.InstallFromUrlAsync(request, ct));
     public Task<CliPackageModel> InstallCliFileAsync(ProviderType provider, string version, string fileName, Stream content, long length,

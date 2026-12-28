@@ -71,4 +71,56 @@ public sealed class LogCleanupTests
         Assert.False(await db.TunnelRuns.AsNoTracking().AnyAsync(r => r.Id == seed.Id));
         Assert.True(await db.TunnelRuns.AsNoTracking().AnyAsync(r => r.Id == active.Id));
     }
+
+    [Fact]
+    public async Task Cleanup_with_tunnel_filter_only_deletes_logs_for_selected_tunnel()
+    {
+        await using var runtime = new TestRuntime();
+        await runtime.StartAsync(seed: true);
+        var factory = runtime.Host.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+        await using var db = await factory.CreateDbContextAsync();
+        var seed = await db.TunnelRuns.FirstAsync();
+        var firstTunnel = await db.Tunnels.FirstAsync(t => t.Id == seed.TunnelId);
+        var otherTunnel = new Frpm.Domain.Entities.Tunnel
+        {
+            ProviderAccountId = firstTunnel.ProviderAccountId,
+            RemoteId = "other-tunnel-remote",
+            Name = "other-tunnel",
+            Type = firstTunnel.Type,
+            LocalAddress = firstTunnel.LocalAddress,
+            LocalPort = firstTunnel.LocalPort
+        };
+        db.Tunnels.Add(otherTunnel);
+        await db.SaveChangesAsync();
+
+        var logs = Directory.CreateDirectory(Path.Combine(runtime.Directory, "logs")).FullName;
+        var targetRun = new Frpm.Domain.Entities.TunnelRun
+        {
+            TunnelId = firstTunnel.Id,
+            CliPackageId = seed.CliPackageId,
+            ExecutablePath = seed.ExecutablePath,
+            LogPath = Path.Combine(logs, "target-completed.log"),
+            EndedAt = DateTimeOffset.UtcNow
+        };
+        var otherRun = new Frpm.Domain.Entities.TunnelRun
+        {
+            TunnelId = otherTunnel.Id,
+            CliPackageId = seed.CliPackageId,
+            ExecutablePath = seed.ExecutablePath,
+            LogPath = Path.Combine(logs, "other-completed.log"),
+            EndedAt = DateTimeOffset.UtcNow
+        };
+        db.TunnelRuns.AddRange(targetRun, otherRun);
+        await File.WriteAllTextAsync(targetRun.LogPath, "target tunnel log");
+        await File.WriteAllTextAsync(otherRun.LogPath, "other tunnel log");
+        await db.SaveChangesAsync();
+
+        var result = await runtime.Workspace.CleanupLogsAsync([], firstTunnel.Id);
+
+        Assert.Equal(1, result.Deleted);
+        Assert.False(File.Exists(targetRun.LogPath));
+        Assert.True(File.Exists(otherRun.LogPath));
+        Assert.False(await db.TunnelRuns.AsNoTracking().AnyAsync(r => r.Id == targetRun.Id));
+        Assert.True(await db.TunnelRuns.AsNoTracking().AnyAsync(r => r.Id == otherRun.Id));
+    }
 }

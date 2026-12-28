@@ -30,7 +30,7 @@ public interface IFrpmWorkspace
     Task<LogTailModel> TailLogAsync(Guid id, long cursor = 0, CancellationToken ct = default);
     Task ExportLogAsync(Guid id, Stream destination, CancellationToken ct = default);
     Task ValidateLogExportDestinationAsync(string? path);
-    Task<(int Deleted, int Skipped)> CleanupLogsAsync(IReadOnlyCollection<Guid> excluded, CancellationToken ct = default);
+    Task<(int Deleted, int Skipped)> CleanupLogsAsync(IReadOnlyCollection<Guid> excluded, Guid? tunnelId = null, CancellationToken ct = default);
     Task<IReadOnlyList<CliPackageModel>> GetPackagesAsync(CancellationToken ct = default);
     Task<CliPackageModel> InstallCliAsync(InstallCliFromUrlRequest request, CancellationToken ct = default);
     Task<CliPackageModel> InstallCliFileAsync(ProviderType provider, string version, string fileName, Stream content, long length,

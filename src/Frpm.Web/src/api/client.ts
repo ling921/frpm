@@ -224,10 +224,10 @@ export const api = {
     tail: (runId: string, cursor = 0, maxLines = 300) =>
       request<LogTailModel>(`/api/logs/${runId}/tail?cursor=${cursor}&maxLines=${maxLines}`),
     exportUrl: (runId: string) => `/api/logs/${runId}/export`,
-    cleanup: (excludedRunIds: string[] = []) =>
+    cleanup: (excludedRunIds: string[] = [], tunnelId?: string) =>
       request<LogCleanupResult>('/api/logs/cleanup', {
         method: 'POST',
-        body: JSON.stringify({ excludedRunIds }),
+        body: JSON.stringify({ excludedRunIds, tunnelId: tunnelId || null }),
       }),
   },
 
