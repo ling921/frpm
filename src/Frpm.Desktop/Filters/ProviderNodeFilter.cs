@@ -21,7 +21,7 @@ public sealed partial class ProviderNodeFilter : IFilterable<ProviderNodeModel>
     public bool OnlyLowLoad { get; set; }
 
     [CustomFilter]
-    public Expression<Func<ProviderNodeModel, bool>>? FilterLowLoad()
+    private Expression<Func<ProviderNodeModel, bool>>? FilterLowLoad()
     {
         return OnlyLowLoad ? n => n.LoadPercent == null || n.LoadPercent <= 50 : null;
     }
