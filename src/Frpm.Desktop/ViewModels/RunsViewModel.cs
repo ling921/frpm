@@ -181,11 +181,15 @@ public sealed partial class RunsViewModel : ViewModelBase
     [RelayCommand]
     private async Task CleanupLogsAsync()
     {
-        if (!await _confirm("确定清理已结束的历史日志文件吗？")) return;
+        var tunnelFilter = SelectedTunnelFilter;
+        var target = tunnelFilter?.Id is not null
+            ? $"隧道「{tunnelFilter.Label}」"
+            : "全部隧道";
+        if (!await _confirm($"确定清理{target}已结束的历史日志文件吗？当前正在查看和运行中的日志将被保留。")) return;
         var excluded = SelectedRun is { } r ? new[] { r.Id } : Array.Empty<Guid>();
         await _runAction(async () =>
         {
-            await _workspace.CleanupLogsAsync(excluded);
+            await _workspace.CleanupLogsAsync(excluded, tunnelFilter?.Id);
         }, "已清理历史日志文件");
     }
 }

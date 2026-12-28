@@ -8,7 +8,7 @@ namespace Frpm.Infrastructure.Services;
 [ScopedService]
 public sealed class LogCleanupService(IDbContextFactory<ApplicationDbContext> factory, IOptions<FrpmStorageOptions> options)
 {
-    public async Task<(int Deleted, int Skipped)> CleanupAsync(IReadOnlyCollection<Guid> excluded, CancellationToken ct = default)
+    public async Task<(int Deleted, int Skipped)> CleanupAsync(IReadOnlyCollection<Guid> excluded, Guid? tunnelId = null, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var runs = await db.TunnelRuns.ToListAsync(ct);
@@ -18,7 +18,7 @@ public sealed class LogCleanupService(IDbContextFactory<ApplicationDbContext> fa
         var root = Path.GetFullPath(Path.Combine(options.Value.DataDirectory, "logs"));
         var deleted = 0;
         var skipped = 0;
-        foreach (var run in runs.Where(r => r.EndedAt is not null && !excluded.Contains(r.Id)))
+        foreach (var run in runs.Where(r => (!tunnelId.HasValue || r.TunnelId == tunnelId.Value) && r.EndedAt is not null && !excluded.Contains(r.Id)))
         {
             ct.ThrowIfCancellationRequested();
             try
