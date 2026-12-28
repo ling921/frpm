@@ -18,7 +18,7 @@ public sealed partial class TunnelModelFilter : IFilterable<TunnelModel>
     public string? Keyword { get; set; }
 
     [CustomFilter]
-    public Expression<Func<TunnelModel, bool>>? FilterStatus()
+    private Expression<Func<TunnelModel, bool>>? FilterStatus()
     {
         return StatusFilter switch
         {
@@ -32,7 +32,7 @@ public sealed partial class TunnelModelFilter : IFilterable<TunnelModel>
     }
 
     [CustomFilter]
-    public Expression<Func<TunnelModel, bool>>? FilterKeyword()
+    private Expression<Func<TunnelModel, bool>>? FilterKeyword()
     {
         var q = Keyword?.Trim();
         if (string.IsNullOrEmpty(q))
