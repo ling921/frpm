@@ -10,16 +10,16 @@ namespace Frpm.Desktop.ViewModels;
 public sealed class RunListItemViewModel(TunnelRunModel model)
 {
     public TunnelRunModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public Guid TunnelId => model.TunnelId;
-    public string TunnelName => model.TunnelName;
-    public string VersionText => $"v{model.CliVersion}";
-    public string StartedText => model.StartedAt.ToLocalTime().ToString("MM-dd HH:mm:ss");
-    public string Summary => model.Summary ?? "";
-    public bool HasSummary => !string.IsNullOrWhiteSpace(model.Summary);
-    public bool IsLive => model.EndedAt is null;
-    public bool IsError => model.ExitCode is not null and not 0;
-    public string StatusText => IsLive ? "运行中" : IsError ? $"退出 {model.ExitCode}" : "已结束";
+    public Guid Id => Model.Id;
+    public Guid TunnelId => Model.TunnelId;
+    public string TunnelName => Model.TunnelName;
+    public string VersionText => $"v{Model.CliVersion}";
+    public string StartedText => Model.StartedAt.ToLocalTime().ToString("MM-dd HH:mm:ss");
+    public string Summary => Model.Summary ?? "";
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Model.Summary);
+    public bool IsLive => Model.EndedAt is null;
+    public bool IsError => Model.ExitCode is not null and not 0;
+    public string StatusText => IsLive ? "运行中" : IsError ? $"退出 {Model.ExitCode}" : "已结束";
     public IBrush StatusBrush => IsLive ? Brushes.ForestGreen : IsError ? Brushes.Crimson : Brushes.Gray;
 }
 

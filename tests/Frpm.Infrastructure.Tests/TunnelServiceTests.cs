@@ -1,3 +1,4 @@
+using System.Net;
 using Frpm.Abstractions.Models;
 using Frpm.Data;
 using Frpm.Domain.Entities;
@@ -12,7 +13,6 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Net;
 
 namespace Frpm.Infrastructure.Tests;
 

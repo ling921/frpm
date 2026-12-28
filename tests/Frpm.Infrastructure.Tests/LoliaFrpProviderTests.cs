@@ -1,8 +1,8 @@
+using System.Net;
+using System.Text.Json;
 using Frpm.Abstractions.Models;
 using Frpm.Domain.Enums;
 using Frpm.Infrastructure.Providers;
-using System.Net;
-using System.Text.Json;
 
 namespace Frpm.Infrastructure.Tests;
 

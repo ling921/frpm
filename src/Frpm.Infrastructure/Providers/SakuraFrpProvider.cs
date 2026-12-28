@@ -1,6 +1,6 @@
+using System.Text.Json;
 using Frpm.Abstractions.Models;
 using Frpm.Domain.Enums;
-using System.Text.Json;
 
 namespace Frpm.Infrastructure.Providers;
 

@@ -54,6 +54,8 @@ docker run -d \
 | `Frpm__Storage__LogRetentionDays` | `30` | 日志保留天数。 |
 | `Frpm__Storage__MaxLogBytes` | `536870912` | 日志最大总容量，单位为字节。 |
 | `Frpm__Storage__MaxPackageBytes` | `268435456` | 单个 CLI 包最大大小，单位为字节。 |
+| `Frpm__MeFrp__DnsServer` | `auto` | ME Frp 0.72.0+ 快捷启动 DNS 策略（对应 `Frpm:Providers:MeFrp:DnsServer`）：`auto` 自动使用 Docker 内置 `127.0.0.11`，`off` 禁用，或指定 DNS IP。 |
+| `Frpm__Providers__Lolia__AuthorizeUrl` | `https://dash.lolia.link/oauth/authorize` | LoliaFrp OAuth 授权地址。 |
 
 示例：将宿主机 28180 端口映射到容器的默认 18180 端口：
 

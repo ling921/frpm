@@ -12,27 +12,27 @@ namespace Frpm.Desktop.ViewModels;
 public sealed class OverviewTunnelRow(TunnelModel model)
 {
     public TunnelModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string Name => model.Name;
-    public string TypeBadge => model.Type.ToUpperInvariant();
-    public string ProviderText => FormatHelpers.ProviderLabel(model.ProviderType);
-    public string PublicAddress => FormatHelpers.PublicAddress(model);
+    public Guid Id => Model.Id;
+    public string Name => Model.Name;
+    public string TypeBadge => Model.Type.ToUpperInvariant();
+    public string ProviderText => FormatHelpers.ProviderLabel(Model.ProviderType);
+    public string PublicAddress => FormatHelpers.PublicAddress(Model);
     public bool HasPublicAddress => PublicAddress != "—";
-    public string StatusLabel => FormatHelpers.RuntimeLabel(model.RuntimeState);
-    public bool IsRunning => model.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
-    public bool IsFailed => model.RuntimeState == TunnelRuntimeState.Failed;
+    public string StatusLabel => FormatHelpers.RuntimeLabel(Model.RuntimeState);
+    public bool IsRunning => Model.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
+    public bool IsFailed => Model.RuntimeState == TunnelRuntimeState.Failed;
     public string ActionLabel => IsRunning ? "停止" : IsFailed ? "重试" : "启动";
-    public string? ErrorMessage => IsFailed ? model.RuntimeMessage : null;
+    public string? ErrorMessage => IsFailed ? Model.RuntimeMessage : null;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public string TodayTrafficText
     {
         get
         {
-            var total = (model.TodayTrafficInBytes ?? 0) + (model.TodayTrafficOutBytes ?? 0);
+            var total = (Model.TodayTrafficInBytes ?? 0) + (Model.TodayTrafficOutBytes ?? 0);
             return total > 0 ? $"今日 {FormatHelpers.FormatBytes(total)}" : "";
         }
     }
-    public IBrush StatusBrush => model.RuntimeState switch
+    public IBrush StatusBrush => Model.RuntimeState switch
     {
         TunnelRuntimeState.Running => Brushes.ForestGreen,
         TunnelRuntimeState.Starting or TunnelRuntimeState.Stopping => Brushes.DarkOrange,
@@ -44,41 +44,41 @@ public sealed class OverviewTunnelRow(TunnelModel model)
 public sealed class OverviewAccountRow(ProviderAccountModel model)
 {
     public ProviderAccountModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string DisplayName => model.DisplayName;
-    public string ProviderText => FormatHelpers.ProviderLabel(model.ProviderType);
-    public string Subtitle => $"{ProviderText} · {model.TunnelCount} 条隧道 · {FormatHelpers.FormatRelativeTime(model.LastSyncAt)}";
-    public string? RoleBadge => model.UserRole;
-    public bool HasRole => !string.IsNullOrWhiteSpace(model.UserRole);
-    public bool HasQuota => model.TrafficLimitBytes is > 0;
+    public Guid Id => Model.Id;
+    public string DisplayName => Model.DisplayName;
+    public string ProviderText => FormatHelpers.ProviderLabel(Model.ProviderType);
+    public string Subtitle => $"{ProviderText} · {Model.TunnelCount} 条隧道 · {FormatHelpers.FormatRelativeTime(Model.LastSyncAt)}";
+    public string? RoleBadge => Model.UserRole;
+    public bool HasRole => !string.IsNullOrWhiteSpace(Model.UserRole);
+    public bool HasQuota => Model.TrafficLimitBytes is > 0;
     public double QuotaPercent => HasQuota
-        ? Math.Min(100, Math.Round((model.TrafficUsedBytes ?? 0) * 100.0 / model.TrafficLimitBytes!.Value))
+        ? Math.Min(100, Math.Round((Model.TrafficUsedBytes ?? 0) * 100.0 / Model.TrafficLimitBytes!.Value))
         : 0;
     public string QuotaText => HasQuota
-        ? $"{FormatHelpers.FormatBytes(model.TrafficUsedBytes ?? 0)} / {FormatHelpers.FormatBytes(model.TrafficLimitBytes)}"
+        ? $"{FormatHelpers.FormatBytes(Model.TrafficUsedBytes ?? 0)} / {FormatHelpers.FormatBytes(Model.TrafficLimitBytes)}"
         : "";
-    public string BandwidthText => model.BandwidthLimitBytes is > 0
-        ? $"带宽上限 {FormatHelpers.FormatBandwidth(model.BandwidthLimitBytes)}"
+    public string BandwidthText => Model.BandwidthLimitBytes is > 0
+        ? $"带宽上限 {FormatHelpers.FormatBandwidth(Model.BandwidthLimitBytes)}"
         : "";
     public bool HasBandwidth => !string.IsNullOrWhiteSpace(BandwidthText);
-    public string? SyncError => model.LastSyncSucceeded == false ? model.LastSyncMessage : null;
+    public string? SyncError => Model.LastSyncSucceeded == false ? Model.LastSyncMessage : null;
     public bool HasSyncError => !string.IsNullOrWhiteSpace(SyncError);
-    public IBrush StatusBrush => model.LastSyncSucceeded == false
+    public IBrush StatusBrush => Model.LastSyncSucceeded == false
         ? Brushes.Crimson
-        : model.Enabled ? Brushes.ForestGreen : Brushes.Gray;
+        : Model.Enabled ? Brushes.ForestGreen : Brushes.Gray;
 }
 
 public sealed class OverviewRunRow(TunnelRunModel model)
 {
     public TunnelRunModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string Title => $"{model.TunnelName}  v{model.CliVersion}";
-    public string Summary => model.Summary ?? "";
-    public bool HasSummary => !string.IsNullOrWhiteSpace(model.Summary);
-    public string TimeText => FormatHelpers.FormatRelativeTime(model.StartedAt);
-    public bool IsLive => model.EndedAt is null;
-    public bool IsError => model.ExitCode is not null and not 0;
-    public string StatusText => IsLive ? "运行中" : IsError ? $"退出 {model.ExitCode}" : "已结束";
+    public Guid Id => Model.Id;
+    public string Title => $"{Model.TunnelName}  v{Model.CliVersion}";
+    public string Summary => Model.Summary ?? "";
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Model.Summary);
+    public string TimeText => FormatHelpers.FormatRelativeTime(Model.StartedAt);
+    public bool IsLive => Model.EndedAt is null;
+    public bool IsError => Model.ExitCode is not null and not 0;
+    public string StatusText => IsLive ? "运行中" : IsError ? $"退出 {Model.ExitCode}" : "已结束";
     public IBrush StatusBrush => IsLive ? Brushes.ForestGreen : IsError ? Brushes.Crimson : Brushes.Gray;
 }
 

@@ -80,13 +80,14 @@ internal static class Program
                 }
                 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
                 {
-                    ContentRootPath = AppContext.BaseDirectory, Args = []
+                    ContentRootPath = AppContext.BaseDirectory,
+                    Args = []
                 });
                 builder.Configuration.AddJsonFile(Path.Combine(DataDirectory, "appsettings.json"), optional: true)
                     .AddInMemoryCollection(new Dictionary<string, string?>
                     {
                         ["Frpm:Storage:DataDirectory"] = DataDirectory,
-                        ["ConnectionStrings:DefaultConnection"] = $"Data Source={Path.Combine(DataDirectory, "frpm.db")}" 
+                        ["ConnectionStrings:DefaultConnection"] = $"Data Source={Path.Combine(DataDirectory, "frpm.db")}"
                     });
                 builder.Logging.AddProvider(new DesktopFileLoggerProvider(Path.Combine(DataDirectory, "logs")));
                 builder.Services.AddFrpmApplication(builder.Configuration);

@@ -24,7 +24,9 @@ internal static class DesktopShell
             {
                 StartInfo = new ProcessStartInfo("dbus-send")
                 {
-                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
                     ArgumentList = { "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
                         "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher" }
                 }

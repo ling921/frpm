@@ -1,6 +1,6 @@
+using Frpm.Abstractions.Services;
 using Frpm.Data;
 using Frpm.Domain.Entities;
-using Frpm.Abstractions.Services;
 using Frpm.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

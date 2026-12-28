@@ -1,9 +1,9 @@
+using System.Text.RegularExpressions;
 using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
 using Frpm.Data;
 using Frpm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Text.RegularExpressions;
 
 namespace Frpm.Infrastructure.Services;
 

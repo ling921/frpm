@@ -1,4 +1,4 @@
-﻿using Frpm.Domain.Enums;
+using Frpm.Domain.Enums;
 
 namespace Frpm.Abstractions.Models;
 

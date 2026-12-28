@@ -10,13 +10,12 @@ FRPM 用于集中管理第三方 FRP 服务。Windows、Linux 桌面版使用 Av
 
 ## 主要功能
 
-- 添加多个供应商账号，并自动同步节点和隧道状态。
-- 创建、编辑、启动、停止和删除隧道，并展示可访问的节点地址和映射地址。
-- 在启动前检查本地服务是否可以访问。
-- 根据服务器平台提供供应商感知的 `frpc` 下载建议，支持上传、最终文件直链安装和版本切换。
-- 实时查看运行日志和失败原因。
-- 自动恢复上次需要运行的隧道。
-- 支持自动、浅色和深色主题，并保存个人配色。
+- 添加多个供应商账号，并自动同步节点、配额和隧道状态。
+- 创建、编辑、启动、停止、强制下线和删除隧道，支持本机隐藏（含批量隐藏与已隐藏视图）及本地置顶，多设备共用账号互不干扰。
+- 在启动前检查本地服务是否可以访问，支持多域名一键复制与折叠浮层。
+- 根据宿主机平台提供供应商感知的 `frpc` 下载建议，支持架构校验（ELF/PE）、本地上传、最终文件直链安装和热切换。
+- 实时查看运行日志、退出码与失败诊断，失败隧道支持一键「停止自启」，远端在线冲突自动防误踢。
+- 自动恢复上次需要运行的隧道；支持自动、浅色和深色主题及自定义强调色，Web 端完整适配手机竖屏。
 
 ## 致谢与版权
 
@@ -186,22 +185,24 @@ host.docker.internal
 
 `127.0.0.1` 在容器内指向 FRPM 容器自身，仅当服务与 FRPM 位于同一容器时才应使用它。若下拉列表未出现 `host.docker.internal`，请保留 Compose 中的 `extra_hosts: host.docker.internal:host-gateway`，或填写同一 Docker 网络中的服务名。
 
-## 可选配置
+## 全部配置项说明
 
-`docker-compose.yml` 已包含可直接运行的默认值。以下环境变量可按需调整：
+`appsettings.json` 与 Docker 环境变量均遵循 .NET 标准配置层级（`:` 对应环境变量中的 `__`），`docker-compose.yml` 已包含可直接运行的默认值：
 
-| 环境变量 | 默认值 | 用途 |
-| --- | --- | --- |
-| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` | 在反向代理后正确识别原始协议和地址。 |
-| `ConnectionStrings__DefaultConnection` | `Data Source=/data/frpm.db` | SQLite 数据库位置。 |
-| `Frpm__Storage__DataDirectory` | `/data` | CLI、日志和密钥的保存目录。 |
-| `Frpm__Storage__LogRetentionDays` | `30` | 日志保留天数。 |
-| `Frpm__Storage__MaxLogBytes` | `536870912` | 日志最大总容量，单位为字节。 |
-| `Frpm__Storage__MaxPackageBytes` | `268435456` | 单个 CLI 包最大大小，单位为字节。 |
-| `Frpm__Storage__MaxArchiveExtractedBytes` | `1073741824` | CLI 压缩包解压后的最大总大小，单位为字节。 |
-| `Frpm__Storage__MaxArchiveEntries` | `2000` | CLI 压缩包允许解压的最大文件条目数。 |
+| `appsettings.json` 配置键 | 环境变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `Urls` | `ASPNETCORE_URLS` | `http://+:18180` | Web 控制台与 REST API 监听地址（多地址用 `;` 分隔）。 |
+| — | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true`（Docker） | 位于反向代理后时启用 `X-Forwarded-*` 请求头解析。 |
+| `AllowedHosts` | `AllowedHosts` | `*` | 允许访问的 Host 列表。 |
+| `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` | `Data Source=data/frpm.db`（Docker 为 `/data/frpm.db`） | SQLite 数据库连接字符串。 |
+| `Frpm:Storage:DataDirectory` | `Frpm__Storage__DataDirectory` | `data`（Docker 为 `/data`） | 数据库、Data Protection 密钥、CLI 包与运行日志的根目录。 |
+| `Frpm:Storage:LogRetentionDays` | `Frpm__Storage__LogRetentionDays` | `30` | 历史运行日志保留天数。 |
+| `Frpm:Storage:MaxLogBytes` | `Frpm__Storage__MaxLogBytes` | `536870912`（512 MiB） | 日志目录最大总容量（字节）。 |
+| `Frpm:Storage:MaxPackageBytes` | `Frpm__Storage__MaxPackageBytes` | `268435456`（256 MiB） | 单个上传或下载的 CLI 安装包最大大小（字节）。 |
+| `Frpm:Providers:MeFrp:DnsServer` | `Frpm__MeFrp__DnsServer`（简写）或 `Frpm__Providers__MeFrp__DnsServer` / `FRPM_MEFRP_DNS_SERVER` | `auto` | ME Frp `0.72.0+` 快捷启动 `--dns-server` 策略：`auto` 在 Linux/Docker 检测到 `/etc/resolv.conf` 含 `127.0.0.11` 时自动注入（解决容器名解析失败），`off`/`none`/`disabled` 禁用，也可填自定义 DNS IP（自动探测旧版 CLI 兼容性）。 |
+| `Frpm:Providers:Lolia:AuthorizeUrl` | `Frpm__Providers__Lolia__AuthorizeUrl` | `https://dash.lolia.link/oauth/authorize` | LoliaFrp OAuth 授权入口地址。 |
 
-供应商同步间隔可在 Web 控制台的“设置”页面修改。
+> 供应商自动同步间隔、主题模式与强调色可在 Web 控制台或桌面端的「设置」页面直接修改并持久化到数据库。
 
 反向代理部署时，请正确传递 `X-Forwarded-Proto` 和 `X-Forwarded-Host`。使用 OAuth 登录供应商时，对外地址需要与供应商登记的回调地址一致。
 
