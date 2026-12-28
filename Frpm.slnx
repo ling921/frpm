@@ -3,7 +3,7 @@
     <File Path="docs/providers/loliafrp/openapi.yaml" />
   </Folder>
   <Folder Name="/docs/ME Frp/">
-    <File Path="docs/providers/mefrp/openapi.yml" />
+    <File Path="docs/providers/mefrp/openapi.yaml" />
   </Folder>
   <Folder Name="/docs/Sakura Frp/">
     <File Path="docs/providers/sakurafrp/openapi.yaml" />
@@ -21,9 +21,6 @@
     <File Path="LICENSE" />
     <File Path="NuGet.Config" />
     <File Path="README.md" />
-  </Folder>
-  <Folder Name="/docs/">
-    <File Path="docs/providers/mefrp/openapi.yml" />
   </Folder>
   <Folder Name="/src/">
     <File Path="src/Directory.Build.props" />
