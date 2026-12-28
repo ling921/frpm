@@ -14,7 +14,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
-    <PackageReference Include="Ling.Filter" Version="1.0.0-preview.5" />
+    <PackageReference Include="Ling.Filter" Version="1.0.0-preview.6" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>

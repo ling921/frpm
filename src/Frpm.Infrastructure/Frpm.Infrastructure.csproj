@@ -13,7 +13,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageReference Include="Ling.AutoInject" Version="1.6.0" PrivateAssets="all" />
-    <PackageReference Include="Ling.Filter" Version="1.0.0-preview.5" />
+    <PackageReference Include="Ling.Filter" Version="1.0.0-preview.6" />
     <PackageReference Include="Mapster" Version="10.0.16" />
     <PackageReference Include="Mapster.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
