@@ -58,7 +58,12 @@ if ($null -ne $appInfo.pendingApplicationSubmission -and -not [string]::IsNullOr
 }
 
 Write-Host "3/6 Creating new draft submission..."
-$submissionJson = Invoke-RestMethod -Method Post -Uri "$baseApi/submissions" -Headers $authHeaders
+$submissionJson = Invoke-RestMethod `
+    -Method Post `
+    -Uri "$baseApi/submissions" `
+    -Headers $authHeaders `
+    -ContentType 'application/json' `
+    -Body '{}'
 $submission = $submissionJson | ConvertTo-Json -Depth 100 | ConvertFrom-Json -AsHashtable
 $submissionId = [string]$submission['id']
 $fileUploadUrl = [string]$submission['fileUploadUrl']
@@ -184,6 +189,8 @@ Write-Host "6/6 Committing submission $submissionId to Microsoft Store certifica
 Invoke-RestMethod `
     -Method Post `
     -Uri "$baseApi/submissions/$submissionId/commit" `
-    -Headers $authHeaders | Out-Null
+    -Headers $authHeaders `
+    -ContentType 'application/json' `
+    -Body '{}' | Out-Null
 
 Write-Host "Microsoft Store submission $submissionId committed successfully!"
