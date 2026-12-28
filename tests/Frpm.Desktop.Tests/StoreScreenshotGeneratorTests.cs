@@ -289,7 +289,7 @@ public sealed class StoreScreenshotGeneratorTests
             {
                 using var frame = window.CaptureRenderedFrame();
                 Assert.NotNull(frame);
-                frame.Save(Path.Combine(outputDir, fileName));
+                frame.Save(Path.Combine(outputDir, fileName), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
 
             await NavigateAndWaitAsync(window, "概览");

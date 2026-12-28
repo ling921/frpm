@@ -9,13 +9,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
-    <PackageReference Include="Ling.AutoInject" Version="1.1.0" PrivateAssets="all" />
-    <PackageReference Include="Mapster" Version="10.0.12" />
-    <PackageReference Include="Mapster.DependencyInjection" Version="10.0.12" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
+    <PackageReference Include="Ling.AutoInject" Version="1.6.0" PrivateAssets="all" />
+    <PackageReference Include="Ling.Filter" Version="1.0.0-preview.4" />
+    <PackageReference Include="Mapster" Version="10.0.16" />
+    <PackageReference Include="Mapster.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

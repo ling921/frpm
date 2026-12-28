@@ -17,7 +17,7 @@
     <!-- Search, Status Segmented Filter & Provider Filter -->
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
       <TextBox Grid.Column="0" MaxWidth="360" HorizontalAlignment="Left" Width="320"
-               Text="{Binding SearchQuery}" Watermark="搜索隧道名称、地址、节点或端口..." />
+               Text="{Binding SearchQuery}" PlaceholderText="搜索隧道名称、地址、节点或端口..." />
 
       <Border Grid.Column="1" Background="{DynamicResource FrpmSubtleBrush}" BorderBrush="{DynamicResource FrpmBorderBrush}"
               BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">

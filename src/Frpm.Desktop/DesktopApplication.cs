@@ -35,10 +35,6 @@ internal sealed class DesktopApplication : Avalonia.Application
         Styles.Add(_fluentTheme);
         Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
         {
-            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")
-        });
-        Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
-        {
             Source = new Uri("avares://Frpm.Desktop/Themes/ModernTheme.axaml")
         });
     }

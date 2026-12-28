@@ -67,7 +67,7 @@
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBox Classes="terminalFilter" Text="{Binding LogFilter}" Watermark="过滤日志关键字..." Width="170" FontSize="12" />
+                <TextBox Classes="terminalFilter" Text="{Binding LogFilter}" PlaceholderText="过滤日志关键字..." Width="170" FontSize="12" />
                 <CheckBox IsChecked="{Binding AutoScroll}" VerticalAlignment="Center">
                   <TextBlock Text="自动滚动" Foreground="#E4E4E7" FontSize="12" VerticalAlignment="Center" />
                 </CheckBox>

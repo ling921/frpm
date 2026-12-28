@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
+using Frpm.Desktop.Filters;
 using Frpm.Desktop.Helpers;
 using Frpm.Domain.Enums;
 
@@ -157,37 +158,18 @@ public sealed partial class TunnelsViewModel : ViewModelBase
     {
         preserveSelection ??= Tunnels.Where(x => x.IsSelected).Select(x => x.Id).ToHashSet();
         var kickMap = _accounts.ToDictionary(a => a.Id, a => a.Capabilities.SupportsKick);
-        var q = SearchQuery.Trim();
-        var providerFilterId = SelectedProviderFilter?.Id;
+        var filter = new TunnelModelFilter
+        {
+            IsHidden = StatusFilter == "hidden",
+            StatusFilter = StatusFilter,
+            ProviderAccountId = SelectedProviderFilter?.Id,
+            Keyword = SearchQuery
+        };
 
         Tunnels.Clear();
         foreach (var t in _allTunnels.OrderByDescending(x => x.IsPinned))
         {
-            if (StatusFilter == "hidden")
-            {
-                if (!t.IsHidden) continue;
-            }
-            else
-            {
-                if (t.IsHidden) continue;
-                var running = t.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
-                var failed = t.RuntimeState == TunnelRuntimeState.Failed;
-                if (StatusFilter == "running" && !running) continue;
-                if (StatusFilter == "stopped" && (running || failed)) continue;
-                if (StatusFilter == "issue" && !failed && t.RemoteState != TunnelRemoteState.RemoteMissing) continue;
-            }
-
-            if (providerFilterId is { } pid && t.ProviderAccountId != pid) continue;
-
-            if (!string.IsNullOrEmpty(q))
-            {
-                var matched = t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || (t.RemoteAddress?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (t.NodeName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (t.LocalAddress?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (t.LocalPort?.ToString().Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
-                if (!matched) continue;
-            }
+            if (!filter.IsMatch(t)) continue;
 
             var row = new TunnelRowViewModel(t, kickMap.GetValueOrDefault(t.ProviderAccountId))
             {

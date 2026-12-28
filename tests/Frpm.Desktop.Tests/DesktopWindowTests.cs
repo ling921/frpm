@@ -35,10 +35,6 @@ public sealed class TestApplication : Avalonia.Application
         });
         Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
         {
-            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")
-        });
-        Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
-        {
             Source = new Uri("avares://Frpm.Desktop/Themes/ModernTheme.axaml")
         });
     }
@@ -126,7 +122,7 @@ public sealed class DesktopWindowTests
                     System.IO.Directory.CreateDirectory(output);
                     using var frame = window.CaptureRenderedFrame();
                     Assert.NotNull(frame);
-                    frame.Save(Path.Combine(output, $"desktop-page-{index}.png"));
+                    frame.Save(Path.Combine(output, $"desktop-page-{index}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                 }
             }
 
@@ -145,7 +141,7 @@ public sealed class DesktopWindowTests
             if (Environment.GetEnvironmentVariable("FRPM_UI_ARTIFACT_DIRECTORY") is { Length: > 0 } darkOutput)
             {
                 using var darkFrame = window.CaptureRenderedFrame();
-                darkFrame!.Save(Path.Combine(darkOutput, "desktop-dark.png"));
+                darkFrame!.Save(Path.Combine(darkOutput, "desktop-dark.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
         }
         finally { window.AllowClose = true; window.StopRefreshing(); window.Close(); }
