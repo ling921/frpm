@@ -1,12 +1,21 @@
 using Frpm.Abstractions.Models;
 using Frpm.Domain.Enums;
+using Frpm.Infrastructure.Options;
+using Microsoft.Extensions.Options;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace Frpm.Infrastructure.Providers.MeFrp;
 
 [SingletonService(typeof(IFrpProvider), ServiceKey = nameof(ProviderType.MeFrp))]
-public sealed class MeFrpProvider(IHttpClientFactory httpClientFactory) : HttpProviderBase(httpClientFactory), IFrpProvider
+public sealed class MeFrpProvider(
+    IHttpClientFactory httpClientFactory,
+    IOptions<FrpmMeFrpOptions>? options = null) : HttpProviderBase(httpClientFactory), IFrpProvider
 {
+    private const string DockerEmbeddedDns = "127.0.0.11";
+    private readonly ConcurrentDictionary<string, bool> _dnsFlagSupportCache = new(StringComparer.Ordinal);
+    private readonly FrpmMeFrpOptions _options = options?.Value ?? new FrpmMeFrpOptions();
     public ProviderType Type => ProviderType.MeFrp;
     public ProviderCapabilitiesModel Capabilities => BuiltInProviderCatalog.Get(Type).Capabilities;
 
@@ -265,10 +274,17 @@ public sealed class MeFrpProvider(IHttpClientFactory httpClientFactory) : HttpPr
             {
                 var sensitive = new HashSet<string>(StringComparer.Ordinal) { credentials.AccessToken ?? "", frpToken };
                 sensitive.Remove("");
+                var args = new List<string> { "-t", frpToken, "-p", proxyId.ToString(), "-n" };
+                var dnsServer = ResolveDnsServer(_options.DnsServer);
+                if (!string.IsNullOrWhiteSpace(dnsServer) && await SupportsDnsServerFlagAsync(executablePath, cancellationToken))
+                {
+                    args.Add("--dns-server");
+                    args.Add(dnsServer);
+                }
                 return new(
                     executablePath,
                     workingDirectory,
-                    ["-t", frpToken, "-p", proxyId.ToString(), "-n"],
+                    args,
                     new Dictionary<string, string?>(),
                     sensitive.ToList());
             }
@@ -289,6 +305,106 @@ public sealed class MeFrpProvider(IHttpClientFactory httpClientFactory) : HttpPr
         var configPath = Path.Combine(workingDirectory, "frpc.toml");
         await File.WriteAllTextAsync(configPath, config, cancellationToken);
         return new(executablePath, workingDirectory, ["-c", configPath], new Dictionary<string, string?>(), [credentials.AccessToken ?? ""]);
+    }
+
+    internal static string? ResolveDnsServer(string? configuredValue, bool? isLinuxOverride = null, string? resolvConfContentOverride = null)
+    {
+        var value = configuredValue?.Trim();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (value.Equals("off", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("none", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (value.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            var isLinux = isLinuxOverride ?? OperatingSystem.IsLinux();
+            if (!isLinux)
+            {
+                return null;
+            }
+
+            string? resolvConf = resolvConfContentOverride;
+            if (resolvConf is null)
+            {
+                try
+                {
+                    if (!File.Exists("/etc/resolv.conf")) return null;
+                    resolvConf = File.ReadAllText("/etc/resolv.conf");
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            foreach (var rawLine in resolvConf.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var line = rawLine.Trim();
+                if (line.StartsWith('#')) continue;
+                if (!line.StartsWith("nameserver", StringComparison.OrdinalIgnoreCase)) continue;
+                var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2 && string.Equals(parts[1], DockerEmbeddedDns, StringComparison.Ordinal))
+                {
+                    return DockerEmbeddedDns;
+                }
+            }
+
+            return null;
+        }
+
+        return value;
+    }
+
+    private async Task<bool> SupportsDnsServerFlagAsync(string executablePath, CancellationToken cancellationToken)
+    {
+        if (_dnsFlagSupportCache.TryGetValue(executablePath, out var cached))
+        {
+            return cached;
+        }
+
+        var supported = false;
+        try
+        {
+            if (File.Exists(executablePath))
+            {
+                using var process = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = executablePath,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    }
+                };
+                process.StartInfo.ArgumentList.Add("--help");
+                if (process.Start())
+                {
+                    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+                    var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+                    var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+                    await process.WaitForExitAsync(timeoutCts.Token);
+                    var helpText = (await stdoutTask) + "\n" + (await stderrTask);
+                    supported = helpText.Contains("--dns-server", StringComparison.Ordinal);
+                }
+            }
+        }
+        catch
+        {
+            supported = false;
+        }
+
+        _dnsFlagSupportCache[executablePath] = supported;
+        return supported;
     }
 
     internal static string FixTomlConfig(string config)

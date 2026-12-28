@@ -28,6 +28,19 @@ public static partial class InfrastructureServiceCollectionExtensions
             options.MaxPackageBytes = storage.MaxPackageBytes;
         });
 
+        var meFrp = configuration.GetSection(FrpmMeFrpOptions.SectionName).Get<FrpmMeFrpOptions>() ?? new FrpmMeFrpOptions();
+        var shortDnsOverride = configuration["Frpm:MeFrp:DnsServer"]
+            ?? Environment.GetEnvironmentVariable("Frpm__MeFrp__DnsServer")
+            ?? Environment.GetEnvironmentVariable("FRPM_MEFRP_DNS_SERVER");
+        if (!string.IsNullOrWhiteSpace(shortDnsOverride))
+        {
+            meFrp.DnsServer = shortDnsOverride.Trim();
+        }
+        services.Configure<FrpmMeFrpOptions>(options =>
+        {
+            options.DnsServer = meFrp.DnsServer;
+        });
+
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? $"Data Source={Path.Combine(storage.DataDirectory, "frpm.db")}";
         services.AddDbContextFactory<ApplicationDbContext>(options => options.UseSqlite(connectionString));

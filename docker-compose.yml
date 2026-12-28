@@ -24,6 +24,9 @@ services:
       # Frpm__Storage__MaxLogBytes: "536870912"
       # 可选：单个 CLI 包最大大小（字节），默认 256 MiB。
       # Frpm__Storage__MaxPackageBytes: "268435456"
+      # 可选：ME Frp 0.72.0+ 快捷启动 DNS 策略（对应配置项 Frpm:Providers:MeFrp:DnsServer）：
+      # auto（默认，容器内自动使用 127.0.0.11 以解析 Docker 容器名）、off（禁用）或指定 DNS IP。
+      Frpm__MeFrp__DnsServer: "auto"
     extra_hosts:
       # 可选但建议保留：允许容器中的隧道访问 Docker 宿主机服务。
       - "host.docker.internal:host-gateway"

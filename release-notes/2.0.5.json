@@ -1,0 +1,4 @@
+{
+  "zh-cn": "改进：支持通过配置项 Frpm:Providers:MeFrp:DnsServer 或环境变量 Frpm__MeFrp__DnsServer 自定义 ME Frp 0.72.0+ 快捷启动使用的 DNS 服务器，并自动探测 CLI 参数兼容性以保障旧版本 ME Frp 客户端正常运行。",
+  "en-us": "Improved: Added configurable DNS server support for ME Frp 0.72.0+ quick-start via Frpm:Providers:MeFrp:DnsServer or Frpm__MeFrp__DnsServer, with automatic CLI flag detection to preserve backward compatibility with older ME Frp versions."
+}
