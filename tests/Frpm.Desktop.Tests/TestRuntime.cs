@@ -3,9 +3,9 @@ using Frpm.Application;
 using Frpm.Data;
 using Frpm.Domain.Entities;
 using Frpm.Domain.Enums;
+using Frpm.Infrastructure.Providers;
 using Frpm.Infrastructure.Runtime;
 using Frpm.Infrastructure.Security;
-using Frpm.Infrastructure.Providers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -46,30 +46,54 @@ internal sealed class TestRuntime : IAsyncDisposable
             await using var db = await factory.CreateDbContextAsync();
             var account = new ProviderAccount
             {
-                ProviderType = ProviderType.SakuraFrp, DisplayName = "我的 SakuraFrp", ApiBaseUrl = "https://api.natfrp.com/v4",
-                Enabled = false, ProtectedCredentials = protector.Protect(new ProviderCredentials("test-token", null, null, null)),
-                LastSyncAt = DateTimeOffset.UtcNow, LastSyncSucceeded = true, LastSyncMessage = "同步成功"
+                ProviderType = ProviderType.SakuraFrp,
+                DisplayName = "我的 SakuraFrp",
+                ApiBaseUrl = "https://api.natfrp.com/v4",
+                Enabled = false,
+                ProtectedCredentials = protector.Protect(new ProviderCredentials("test-token", null, null, null)),
+                LastSyncAt = DateTimeOffset.UtcNow,
+                LastSyncSucceeded = true,
+                LastSyncMessage = "同步成功"
             };
             var package = new CliPackage
             {
-                ProviderType = ProviderType.SakuraFrp, Version = "0.64.0", OperatingSystem = TunnelProcessSupervisor.CurrentOs(),
-                Architecture = TunnelProcessSupervisor.CurrentArchitecture(), Sha256 = new string('a', 64),
-                InstallDirectory = Directory, ExecutablePath = Path.Combine(Directory, "frpc"), IsActive = true
+                ProviderType = ProviderType.SakuraFrp,
+                Version = "0.64.0",
+                OperatingSystem = TunnelProcessSupervisor.CurrentOs(),
+                Architecture = TunnelProcessSupervisor.CurrentArchitecture(),
+                Sha256 = new string('a', 64),
+                InstallDirectory = Directory,
+                ExecutablePath = Path.Combine(Directory, "frpc"),
+                IsActive = true
             };
             db.AddRange(account, package);
             foreach (var sample in new[] { ("开发站点", "http", 3000, "dev.example.com"), ("SSH", "tcp", 22, "23322") })
             {
                 var tunnel = new Tunnel
                 {
-                    ProviderAccount = account, RemoteId = Guid.NewGuid().ToString("N"), Name = sample.Item1,
-                    Type = sample.Item2, LocalAddress = "127.0.0.1", LocalPort = sample.Item3, RemoteAddress = sample.Item4,
-                    NodeId = "1", NodeName = "香港节点", RuntimeState = TunnelRuntimeState.Stopped, RemoteState = TunnelRemoteState.Active
+                    ProviderAccount = account,
+                    RemoteId = Guid.NewGuid().ToString("N"),
+                    Name = sample.Item1,
+                    Type = sample.Item2,
+                    LocalAddress = "127.0.0.1",
+                    LocalPort = sample.Item3,
+                    RemoteAddress = sample.Item4,
+                    NodeId = "1",
+                    NodeName = "香港节点",
+                    RuntimeState = TunnelRuntimeState.Stopped,
+                    RemoteState = TunnelRemoteState.Active
                 };
                 db.Add(tunnel);
                 db.Add(new TunnelRun
                 {
-                    Tunnel = tunnel, CliPackage = package, ProcessId = 12345, ExecutablePath = package.ExecutablePath,
-                    LogPath = Path.Combine(Directory, "test.log"), EndedAt = DateTimeOffset.UtcNow, Summary = "用户已停止隧道。", ExitCode = 0
+                    Tunnel = tunnel,
+                    CliPackage = package,
+                    ProcessId = 12345,
+                    ExecutablePath = package.ExecutablePath,
+                    LogPath = Path.Combine(Directory, "test.log"),
+                    EndedAt = DateTimeOffset.UtcNow,
+                    Summary = "用户已停止隧道。",
+                    ExitCode = 0
                 });
             }
             await db.SaveChangesAsync();

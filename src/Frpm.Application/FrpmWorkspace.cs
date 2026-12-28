@@ -1,8 +1,8 @@
 using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
 using Frpm.Domain.Enums;
-using Microsoft.Extensions.DependencyInjection;
 using Ling.RemoteServices.Models;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Frpm.Application;
 

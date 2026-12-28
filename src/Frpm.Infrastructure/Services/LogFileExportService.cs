@@ -1,6 +1,6 @@
 using Frpm.Data;
-using Microsoft.EntityFrameworkCore;
 using Frpm.Infrastructure.Options;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Frpm.Infrastructure.Services;

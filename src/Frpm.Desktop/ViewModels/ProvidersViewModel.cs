@@ -11,30 +11,30 @@ namespace Frpm.Desktop.ViewModels;
 public sealed class ProviderAccountCardViewModel(ProviderAccountModel model)
 {
     public ProviderAccountModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string DisplayName => model.DisplayName;
-    public string ProviderLabel => FormatHelpers.ProviderLabel(model.ProviderType);
-    public string? UserRole => model.UserRole;
-    public bool HasRole => !string.IsNullOrWhiteSpace(model.UserRole);
-    public bool IsDisabled => !model.Enabled;
-    public string TunnelCountText => $"{model.TunnelCount} 条隧道";
-    public string LastSyncText => $"上次同步：{FormatHelpers.FormatRelativeTime(model.LastSyncAt)}";
-    public bool HasQuota => model.TrafficLimitBytes is > 0;
+    public Guid Id => Model.Id;
+    public string DisplayName => Model.DisplayName;
+    public string ProviderLabel => FormatHelpers.ProviderLabel(Model.ProviderType);
+    public string? UserRole => Model.UserRole;
+    public bool HasRole => !string.IsNullOrWhiteSpace(Model.UserRole);
+    public bool IsDisabled => !Model.Enabled;
+    public string TunnelCountText => $"{Model.TunnelCount} 条隧道";
+    public string LastSyncText => $"上次同步：{FormatHelpers.FormatRelativeTime(Model.LastSyncAt)}";
+    public bool HasQuota => Model.TrafficLimitBytes is > 0;
     public double QuotaPercent => HasQuota
-        ? Math.Min(100, Math.Round((model.TrafficUsedBytes ?? 0) * 100.0 / model.TrafficLimitBytes!.Value))
+        ? Math.Min(100, Math.Round((Model.TrafficUsedBytes ?? 0) * 100.0 / Model.TrafficLimitBytes!.Value))
         : 0;
     public string QuotaText => HasQuota
-        ? $"{FormatHelpers.FormatBytes(model.TrafficUsedBytes ?? 0)} / {FormatHelpers.FormatBytes(model.TrafficLimitBytes)}"
+        ? $"{FormatHelpers.FormatBytes(Model.TrafficUsedBytes ?? 0)} / {FormatHelpers.FormatBytes(Model.TrafficLimitBytes)}"
         : "";
-    public string BandwidthText => model.BandwidthLimitBytes is > 0
-        ? $"带宽上限：{FormatHelpers.FormatBandwidth(model.BandwidthLimitBytes)}"
+    public string BandwidthText => Model.BandwidthLimitBytes is > 0
+        ? $"带宽上限：{FormatHelpers.FormatBandwidth(Model.BandwidthLimitBytes)}"
         : "";
     public bool HasBandwidth => !string.IsNullOrWhiteSpace(BandwidthText);
-    public string? ErrorMessage => model.LastSyncSucceeded == false ? model.LastSyncMessage : null;
+    public string? ErrorMessage => Model.LastSyncSucceeded == false ? Model.LastSyncMessage : null;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-    public IBrush StatusBrush => model.LastSyncSucceeded == false
+    public IBrush StatusBrush => Model.LastSyncSucceeded == false
         ? Brushes.Crimson
-        : model.Enabled ? Brushes.ForestGreen : Brushes.Gray;
+        : Model.Enabled ? Brushes.ForestGreen : Brushes.Gray;
 }
 
 public sealed partial class ProvidersViewModel : ViewModelBase
@@ -70,7 +70,8 @@ public sealed partial class ProvidersViewModel : ViewModelBase
 
     [RelayCommand] private Task AddAccountAsync() => _openEditor(null);
     [RelayCommand] private Task EditAccountAsync(ProviderAccountCardViewModel card) => _openEditor(card.Model);
-    [RelayCommand] private Task SyncAccountAsync(ProviderAccountCardViewModel card) =>
+    [RelayCommand]
+    private Task SyncAccountAsync(ProviderAccountCardViewModel card) =>
         _runAction(() => _workspace.SyncAccountAsync(card.Id), $"已同步 {card.DisplayName}");
 
     [RelayCommand]

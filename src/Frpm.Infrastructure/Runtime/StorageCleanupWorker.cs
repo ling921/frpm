@@ -1,9 +1,9 @@
+using Frpm.Data;
 using Frpm.Infrastructure.Options;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Frpm.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace Frpm.Infrastructure.Runtime;
 

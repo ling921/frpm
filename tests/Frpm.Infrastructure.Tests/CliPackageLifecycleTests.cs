@@ -1,12 +1,12 @@
+using System.Runtime.InteropServices;
 using Frpm.Data;
 using Frpm.Domain.Entities;
 using Frpm.Domain.Enums;
 using Frpm.Infrastructure.Options;
 using Frpm.Infrastructure.Runtime;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.Data.Sqlite;
-using System.Runtime.InteropServices;
 
 namespace Frpm.Infrastructure.Tests;
 

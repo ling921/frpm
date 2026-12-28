@@ -1,8 +1,8 @@
+using System.Text.Json;
 using Frpm.Abstractions.Models;
 using Frpm.Abstractions.Services;
 using Frpm.Application;
 using Frpm.Infrastructure.Services;
-using System.Text.Json;
 
 namespace Frpm.Api;
 

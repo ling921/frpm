@@ -1,8 +1,8 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
 using Frpm.Abstractions.Models;
 using Frpm.Domain.Enums;
 using Frpm.Infrastructure.Services;
-using System.Collections.Concurrent;
-using System.Text.Json;
 
 namespace Frpm.Infrastructure.Providers;
 

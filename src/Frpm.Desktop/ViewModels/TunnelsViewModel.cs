@@ -18,40 +18,40 @@ public sealed partial class TunnelRowViewModel(TunnelModel model, bool supportsK
 {
     [ObservableProperty] private bool _isSelected;
     public TunnelModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string Name => model.Name;
-    public string TypeBadge => model.Type.ToUpperInvariant();
-    public string MetaText => $"{model.ProviderAccountName} · {model.NodeName ?? model.NodeId ?? "未指定节点"}";
+    public Guid Id => Model.Id;
+    public string Name => Model.Name;
+    public string TypeBadge => Model.Type.ToUpperInvariant();
+    public string MetaText => $"{Model.ProviderAccountName} · {Model.NodeName ?? Model.NodeId ?? "未指定节点"}";
     public IReadOnlyList<string> PublicAddresses { get; } = FormatHelpers.PublicAddresses(model);
     public IReadOnlyList<string> VisibleAddresses => PublicAddresses.Count <= 2 ? PublicAddresses : PublicAddresses.Take(2).ToList();
     public bool HasExtraAddresses => PublicAddresses.Count > 2;
     public string ExtraCountLabel => $"+{PublicAddresses.Count - 2}";
     public string AllAddressesJoined => string.Join(Environment.NewLine, PublicAddresses);
-    public string PublicAddress => FormatHelpers.PublicAddress(model);
+    public string PublicAddress => FormatHelpers.PublicAddress(Model);
     public bool HasPublicAddress => PublicAddresses.Count > 0;
-    public string LocalEndpoint => FormatHelpers.LocalEndpoint(model);
-    public string StatusLabel => FormatHelpers.RuntimeLabel(model.RuntimeState);
-    public bool IsRunning => model.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
-    public bool IsFailed => model.RuntimeState == TunnelRuntimeState.Failed;
-    public bool IsHidden => model.IsHidden;
-    public bool IsPinned => model.IsPinned;
-    public bool IsPinnedVisible => model.IsPinned && !model.IsHidden;
-    public bool IsPendingAutoStart => IsFailed && model.DesiredState == TunnelDesiredState.Running;
+    public string LocalEndpoint => FormatHelpers.LocalEndpoint(Model);
+    public string StatusLabel => FormatHelpers.RuntimeLabel(Model.RuntimeState);
+    public bool IsRunning => Model.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
+    public bool IsFailed => Model.RuntimeState == TunnelRuntimeState.Failed;
+    public bool IsHidden => Model.IsHidden;
+    public bool IsPinned => Model.IsPinned;
+    public bool IsPinnedVisible => Model.IsPinned && !Model.IsHidden;
+    public bool IsPendingAutoStart => IsFailed && Model.DesiredState == TunnelDesiredState.Running;
     public string ToggleLabel => IsRunning ? "停止" : "启动";
-    public string PinTooltip => model.IsPinned ? "取消置顶" : "置顶";
-    public string HideTooltip => model.IsHidden ? "取消隐藏（恢复显示）" : "在本机隐藏";
+    public string PinTooltip => Model.IsPinned ? "取消置顶" : "置顶";
+    public string HideTooltip => Model.IsHidden ? "取消隐藏（恢复显示）" : "在本机隐藏";
     public bool SupportsKick { get; } = supportsKick;
-    public string? ErrorMessage => IsFailed ? model.RuntimeMessage : null;
+    public string? ErrorMessage => IsFailed ? Model.RuntimeMessage : null;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public string TodayTrafficText
     {
         get
         {
-            var total = (model.TodayTrafficInBytes ?? 0) + (model.TodayTrafficOutBytes ?? 0);
+            var total = (Model.TodayTrafficInBytes ?? 0) + (Model.TodayTrafficOutBytes ?? 0);
             return total > 0 ? FormatHelpers.FormatBytes(total) : "—";
         }
     }
-    public IBrush StatusBrush => model.RuntimeState switch
+    public IBrush StatusBrush => Model.RuntimeState switch
     {
         TunnelRuntimeState.Running => new SolidColorBrush(Color.Parse("#16A34A")),
         TunnelRuntimeState.Starting or TunnelRuntimeState.Stopping => new SolidColorBrush(Color.Parse("#D97706")),

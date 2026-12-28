@@ -1,8 +1,8 @@
+using System.Security.Cryptography;
 using Frpm.Data;
 using Frpm.Domain.Entities;
 using Frpm.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
 
 namespace Frpm.Auth;
 

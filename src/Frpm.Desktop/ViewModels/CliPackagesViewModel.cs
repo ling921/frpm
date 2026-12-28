@@ -21,14 +21,14 @@ public sealed class CliGuideCardViewModel(ProviderCliDownloadGuide guide, CliDow
 public sealed class CliPackageRowViewModel(CliPackageModel model)
 {
     public CliPackageModel Model { get; } = model;
-    public Guid Id => model.Id;
-    public string ProviderLabel => FormatHelpers.ProviderLabel(model.ProviderType);
-    public string Version => model.Version;
-    public bool IsActive => model.IsActive;
-    public bool CanManage => !model.IsActive;
-    public string PlatformText => $"{model.OperatingSystem}/{model.Architecture}";
-    public string ShaShort => string.IsNullOrWhiteSpace(model.Sha256) ? "—" : $"{model.Sha256[..Math.Min(12, model.Sha256.Length)]}…";
-    public string InstalledAtText => model.InstalledAt.ToLocalTime().ToString("MM-dd HH:mm");
+    public Guid Id => Model.Id;
+    public string ProviderLabel => FormatHelpers.ProviderLabel(Model.ProviderType);
+    public string Version => Model.Version;
+    public bool IsActive => Model.IsActive;
+    public bool CanManage => !Model.IsActive;
+    public string PlatformText => $"{Model.OperatingSystem}/{Model.Architecture}";
+    public string ShaShort => string.IsNullOrWhiteSpace(Model.Sha256) ? "—" : $"{Model.Sha256[..Math.Min(12, Model.Sha256.Length)]}…";
+    public string InstalledAtText => Model.InstalledAt.ToLocalTime().ToString("MM-dd HH:mm");
 }
 
 public sealed partial class CliPackagesViewModel : ViewModelBase

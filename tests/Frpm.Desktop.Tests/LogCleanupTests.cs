@@ -33,12 +33,29 @@ public sealed class LogCleanupTests
         var logs = Directory.CreateDirectory(Path.Combine(runtime.Directory, "logs")).FullName;
         seed.LogPath = Path.Combine(logs, "completed.log");
         seed.EndedAt = DateTimeOffset.UtcNow;
-        var open = new Frpm.Domain.Entities.TunnelRun { TunnelId = seed.TunnelId, CliPackageId = seed.CliPackageId,
-            ExecutablePath = seed.ExecutablePath, LogPath = Path.Combine(logs, "open.log"), EndedAt = DateTimeOffset.UtcNow };
-        var active = new Frpm.Domain.Entities.TunnelRun { TunnelId = seed.TunnelId, CliPackageId = seed.CliPackageId,
-            ExecutablePath = seed.ExecutablePath, LogPath = Path.Combine(logs, "active.log") };
-        var external = new Frpm.Domain.Entities.TunnelRun { TunnelId = seed.TunnelId, CliPackageId = seed.CliPackageId,
-            ExecutablePath = seed.ExecutablePath, LogPath = Path.Combine(runtime.Directory, "external.log"), EndedAt = DateTimeOffset.UtcNow };
+        var open = new Frpm.Domain.Entities.TunnelRun
+        {
+            TunnelId = seed.TunnelId,
+            CliPackageId = seed.CliPackageId,
+            ExecutablePath = seed.ExecutablePath,
+            LogPath = Path.Combine(logs, "open.log"),
+            EndedAt = DateTimeOffset.UtcNow
+        };
+        var active = new Frpm.Domain.Entities.TunnelRun
+        {
+            TunnelId = seed.TunnelId,
+            CliPackageId = seed.CliPackageId,
+            ExecutablePath = seed.ExecutablePath,
+            LogPath = Path.Combine(logs, "active.log")
+        };
+        var external = new Frpm.Domain.Entities.TunnelRun
+        {
+            TunnelId = seed.TunnelId,
+            CliPackageId = seed.CliPackageId,
+            ExecutablePath = seed.ExecutablePath,
+            LogPath = Path.Combine(runtime.Directory, "external.log"),
+            EndedAt = DateTimeOffset.UtcNow
+        };
         db.TunnelRuns.AddRange(open, active, external);
         foreach (var path in new[] { seed.LogPath, open.LogPath, active.LogPath, external.LogPath })
             await File.WriteAllTextAsync(path, "preserve or delete by run state");

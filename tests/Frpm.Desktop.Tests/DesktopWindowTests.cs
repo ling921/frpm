@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using FluentAvalonia.Styling;
 using Avalonia.VisualTree;
+using FluentAvalonia.Styling;
 using Frpm.Application;
 using Frpm.Data;
 using Frpm.Domain.Enums;
@@ -69,7 +69,8 @@ public sealed class DesktopWindowTests
         await runtime.StartAsync();
         var exits = 0;
         var window = new MainWindow(runtime.Workspace, runtime.Host.Services.GetRequiredService<DesktopOAuthFlow>(), runtime.Directory,
-            () => { exits++; return Task.CompletedTask; }) { TrayAvailable = true };
+            () => { exits++; return Task.CompletedTask; })
+        { TrayAvailable = true };
         try
         {
             window.Show();
@@ -93,7 +94,7 @@ public sealed class DesktopWindowTests
         await using var runtime = new TestRuntime();
         await runtime.StartAsync(seed: true);
         var window = new MainWindow(runtime.Workspace, runtime.Host.Services.GetRequiredService<DesktopOAuthFlow>(), runtime.Directory, () => Task.CompletedTask)
-            { TrayAvailable = true };
+        { TrayAvailable = true };
         try
         {
             window.Show();

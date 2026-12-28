@@ -1,5 +1,5 @@
-using Frpm.Abstractions.Services;
 using System.Security.Claims;
+using Frpm.Abstractions.Services;
 
 namespace Frpm.Auth;
 

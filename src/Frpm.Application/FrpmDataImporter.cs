@@ -27,7 +27,9 @@ public static class FrpmDataImporter
         {
             foreach (var file in Directory.EnumerateFiles(source, "*", new EnumerationOptions
             {
-                RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = false
             }))
             {
                 ct.ThrowIfCancellationRequested();

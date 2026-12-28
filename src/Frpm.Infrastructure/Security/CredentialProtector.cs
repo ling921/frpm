@@ -1,6 +1,6 @@
+using System.Text.Json;
 using Frpm.Infrastructure.Providers;
 using Microsoft.AspNetCore.DataProtection;
-using System.Text.Json;
 
 namespace Frpm.Infrastructure.Security;
 

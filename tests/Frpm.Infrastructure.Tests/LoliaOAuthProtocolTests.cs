@@ -7,9 +7,9 @@ using Frpm.Infrastructure.Security;
 using Frpm.Infrastructure.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.EntityFrameworkCore;
 
 namespace Frpm.Infrastructure.Tests;
 

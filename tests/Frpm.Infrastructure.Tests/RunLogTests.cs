@@ -1,7 +1,7 @@
+using System.Text;
 using Frpm.Infrastructure.Providers;
 using Frpm.Infrastructure.Runtime;
 using Frpm.Infrastructure.Services;
-using System.Text;
 
 namespace Frpm.Infrastructure.Tests;
 
