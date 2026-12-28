@@ -1,0 +1,4 @@
+{
+  "zh-cn": "修复：运行日志页面清理旧日志时现在会遵循当前选中的隧道筛选条件，仅清理该隧道已结束的历史日志并保留其他隧道与运行中的日志；确认弹窗提示同步区分筛选隧道与全部隧道。\n改进：升级 Ling.Filter 与 Ling.RemoteServices 系列依赖包。",
+  "en-us": "Fixed: Cleaning up old logs on the Runs page now respects the selected tunnel filter, deleting only completed logs for that tunnel while preserving other tunnels and active logs, with updated confirmation prompts.\nImproved: Updated Ling.Filter and Ling.RemoteServices package dependencies."
+}

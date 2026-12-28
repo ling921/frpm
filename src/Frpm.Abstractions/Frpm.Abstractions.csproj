@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Ling.RemoteServices.Abstractions" Version="2.1.0" />
+    <PackageReference Include="Ling.RemoteServices.Abstractions" Version="2.1.1" />
     <ProjectReference Include="..\Frpm.Domain\Frpm.Domain.csproj" />
   </ItemGroup>
 

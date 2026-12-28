@@ -15,7 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Frpm.Infrastructure\Frpm.Infrastructure.csproj" />
     <ProjectReference Include="..\Frpm.Application\Frpm.Application.csproj" />
-    <PackageReference Include="Ling.RemoteServices.AspNetCore" Version="2.1.0" />
+    <PackageReference Include="Ling.RemoteServices.AspNetCore" Version="2.1.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1" />
