@@ -105,6 +105,8 @@ export interface TunnelModel {
   todayTrafficInBytes?: number | null;
   todayTrafficOutBytes?: number | null;
   totalTrafficBytes?: number | null;
+  isHidden?: boolean;
+  isPinned?: boolean;
 }
 
 export interface SaveTunnelRequest {

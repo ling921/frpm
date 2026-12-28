@@ -35,22 +35,26 @@ internal sealed class DesktopApplication : Avalonia.Application
         Styles.Add(_fluentTheme);
         Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
         {
+            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")
+        });
+        Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
+        {
             Source = new Uri("avares://Frpm.Desktop/Themes/ModernTheme.axaml")
         });
     }
 
-    internal static void ApplyThemeResources(Avalonia.Application app, string lightAccentHex, string darkAccentHex)
+    internal static void ApplyThemeResources(Avalonia.Application app, string lightAccentHex, string darkAccentHex, bool isDark = false)
     {
         var lightAccent = TryParseColor(lightAccentHex, Color.Parse("#4F46E5"));
         var darkAccent = TryParseColor(darkAccentHex, Color.Parse("#6366F1"));
-        AccentColor = lightAccent;
-        if (_fluentTheme is not null) _fluentTheme.CustomAccentColor = lightAccent;
+        AccentColor = isDark ? darkAccent : lightAccent;
+        if (_fluentTheme is not null) _fluentTheme.CustomAccentColor = AccentColor;
 
         app.Resources.ThemeDictionaries[ThemeVariant.Light] = BuildPalette(
-            canvas: "#FAFAFA",
+            canvas: "#F3F4F6",
             surface: "#FFFFFF",
-            subtle: "#F4F4F5",
-            border: "#E4E4E7",
+            subtle: "#F1F3F5",
+            border: "#E2E5EA",
             ink: "#09090B",
             secondaryInk: "#52525B",
             muted: "#71717A",
@@ -58,8 +62,8 @@ internal sealed class DesktopApplication : Avalonia.Application
 
         app.Resources.ThemeDictionaries[ThemeVariant.Dark] = BuildPalette(
             canvas: "#09090B",
-            surface: "#111113",
-            subtle: "#18181B",
+            surface: "#121215",
+            subtle: "#1A1A1F",
             border: "#27272A",
             ink: "#FAFAFA",
             secondaryInk: "#A1A1AA",
@@ -67,11 +71,11 @@ internal sealed class DesktopApplication : Avalonia.Application
             accent: darkAccent);
     }
 
-    internal static void SetAccent(string lightAccentHex, string darkAccentHex)
+    internal static void SetAccent(string lightAccentHex, string darkAccentHex, bool isDark = false)
     {
         if (Current is { } app)
         {
-            ApplyThemeResources(app, lightAccentHex, darkAccentHex);
+            ApplyThemeResources(app, lightAccentHex, darkAccentHex, isDark);
         }
     }
 
@@ -98,8 +102,11 @@ internal sealed class DesktopApplication : Avalonia.Application
             ["FrpmAccentBrush"] = new SolidColorBrush(accent),
             ["FrpmAccentSoftBrush"] = new SolidColorBrush(accentSoft),
             ["FrpmRunningBrush"] = new SolidColorBrush(Color.Parse("#16A34A")),
+            ["FrpmRunningSoftBrush"] = new SolidColorBrush(Color.Parse("#1A16A34A")),
             ["FrpmWarningBrush"] = new SolidColorBrush(Color.Parse("#D97706")),
+            ["FrpmWarningSoftBrush"] = new SolidColorBrush(Color.Parse("#1AD97706")),
             ["FrpmDangerBrush"] = new SolidColorBrush(Color.Parse("#DC2626")),
+            ["FrpmDangerSoftBrush"] = new SolidColorBrush(Color.Parse("#1ADC2626")),
             // Legacy aliases for dialogs
             ["FrpmPrimaryBrush"] = new SolidColorBrush(accent),
             ["FrpmWindowBackgroundBrush"] = new SolidColorBrush(Color.Parse(canvas)),
@@ -174,7 +181,10 @@ internal sealed class DesktopApplication : Avalonia.Application
     {
         if (_window is null || _exiting) return;
         _window.Show();
-        _window.WindowState = WindowState.Normal;
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            _window.WindowState = WindowState.Normal;
+        }
         _window.Activate();
     }
 

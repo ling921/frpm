@@ -22,6 +22,9 @@ public interface IFrpmWorkspace
     Task StartTunnelAsync(Guid id, CancellationToken ct = default);
     Task StopTunnelAsync(Guid id, CancellationToken ct = default);
     Task KickTunnelAsync(Guid id, CancellationToken ct = default);
+    Task SetTunnelHiddenAsync(Guid id, bool isHidden, CancellationToken ct = default);
+    Task SetTunnelPinnedAsync(Guid id, bool isPinned, CancellationToken ct = default);
+    Task<BatchOperationResult> SetTunnelsHiddenAsync(IReadOnlyCollection<Guid> tunnelIds, bool isHidden, CancellationToken ct = default);
     Task<LocalEndpointTestResult> TestEndpointAsync(LocalEndpointTestRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<TunnelRunModel>> GetRunsAsync(Guid? tunnelId = null, CancellationToken ct = default);
     Task<LogTailModel> TailLogAsync(Guid id, long cursor = 0, CancellationToken ct = default);

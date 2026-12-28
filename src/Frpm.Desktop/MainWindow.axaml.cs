@@ -22,6 +22,9 @@ internal sealed partial class MainWindow : Window
     private readonly Func<Task> _exitApplication;
     private readonly DispatcherTimer _refreshTimer;
     private readonly MainWindowViewModel _vm;
+    private PixelPoint? _lastNormalPosition;
+    private Size? _lastNormalSize;
+    private bool _windowStateRestored;
 
     internal bool AllowClose { get; set; }
     internal bool TrayAvailable { get; set; } = true;
@@ -57,6 +60,27 @@ internal sealed partial class MainWindow : Window
         MaximizeButton.Click += (_, _) => ToggleWindowState();
         CloseButton.Click += (_, _) => Close();
 
+        if (OperatingSystem.IsWindows())
+        {
+            Win32Properties.AddWndProcHookCallback(this, HandleWin32SnapLayoutHook);
+        }
+
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty)
+            {
+                UpdateMaximizeChrome();
+                CaptureNormalWindowBounds();
+            }
+            else if (e.Property == BoundsProperty)
+            {
+                CaptureNormalWindowBounds();
+            }
+        };
+        PositionChanged += (_, _) => CaptureNormalWindowBounds();
+        Opened += (_, _) => RestoreWindowStateOnce();
+        UpdateMaximizeChrome();
+
         KeyDown += OnWindowKeyDown;
 
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -82,6 +106,120 @@ internal sealed partial class MainWindow : Window
 
     private void ToggleWindowState() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void UpdateMaximizeChrome()
+    {
+        var isMaximized = WindowState == WindowState.Maximized;
+        MaximizeIcon.IsVisible = !isMaximized;
+        RestoreIcon.IsVisible = isMaximized;
+        ToolTip.SetTip(MaximizeButton, isMaximized ? "向下还原" : "最大化");
+    }
+
+    private void CaptureNormalWindowBounds()
+    {
+        if (!_windowStateRestored || !IsVisible || WindowState != WindowState.Normal) return;
+        if (Bounds.Width < MinWidth || Bounds.Height < MinHeight) return;
+        _lastNormalPosition = Position;
+        _lastNormalSize = Bounds.Size;
+    }
+
+    private void RestoreWindowStateOnce()
+    {
+        if (_windowStateRestored) return;
+        _windowStateRestored = true;
+
+        var saved = DesktopWindowStateStore.Load(_dataDirectory);
+        if (saved is null)
+        {
+            CaptureNormalWindowBounds();
+            return;
+        }
+
+        var workingAreas = Screens?.All?.Select(s => s.WorkingArea).ToList() ?? [];
+        var resolved = DesktopWindowStateStore.ResolvePlacement(saved, workingAreas, MinWidth, MinHeight, RenderScaling);
+        if (resolved is null)
+        {
+            CaptureNormalWindowBounds();
+            return;
+        }
+
+        Width = resolved.Width;
+        Height = resolved.Height;
+        _lastNormalSize = new Size(resolved.Width, resolved.Height);
+
+        if (!resolved.UseCenterScreen && resolved.Position is { } pos)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = pos;
+            _lastNormalPosition = pos;
+        }
+
+        if (resolved.IsMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    private void PersistWindowState()
+    {
+        if (!_windowStateRestored) return;
+        CaptureNormalWindowBounds();
+
+        var isMaximized = WindowState == WindowState.Maximized;
+        var size = _lastNormalSize ?? (Bounds.Width >= MinWidth && Bounds.Height >= MinHeight ? Bounds.Size : new Size(Width, Height));
+        var pos = _lastNormalPosition ?? Position;
+
+        DesktopWindowStateStore.Save(_dataDirectory, new SavedWindowState(
+            pos.X,
+            pos.Y,
+            size.Width,
+            size.Height,
+            isMaximized));
+    }
+
+    private IntPtr HandleWin32SnapLayoutHook(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const uint WM_NCHITTEST = 0x0084;
+        const uint WM_NCLBUTTONDOWN = 0x00A1;
+        const uint WM_NCLBUTTONUP = 0x00A2;
+        const uint WM_NCMOUSELEAVE = 0x02A2;
+        const int HTMAXBUTTON = 9;
+
+        if (msg == WM_NCHITTEST && MaximizeButton is { IsVisible: true, Bounds: { Width: > 0, Height: > 0 } })
+        {
+            var screenX = (short)(lParam.ToInt64() & 0xFFFF);
+            var screenY = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+            var topLeft = MaximizeButton.PointToScreen(new Point(0, 0));
+            var bottomRight = MaximizeButton.PointToScreen(new Point(MaximizeButton.Bounds.Width, MaximizeButton.Bounds.Height));
+            var isOverMax = screenX >= topLeft.X && screenX < bottomRight.X &&
+                            screenY >= topLeft.Y && screenY < bottomRight.Y;
+
+            MaximizeButton.Classes.Set("snapHover", isOverMax);
+            if (isOverMax)
+            {
+                handled = true;
+                return new IntPtr(HTMAXBUTTON);
+            }
+        }
+        else if (msg == WM_NCMOUSELEAVE)
+        {
+            MaximizeButton.Classes.Set("snapHover", false);
+        }
+        else if (msg == WM_NCLBUTTONDOWN && wParam.ToInt32() == HTMAXBUTTON)
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+        else if (msg == WM_NCLBUTTONUP && wParam.ToInt32() == HTMAXBUTTON)
+        {
+            MaximizeButton.Classes.Set("snapHover", false);
+            ToggleWindowState();
+            handled = true;
+            return IntPtr.Zero;
+        }
+
+        return IntPtr.Zero;
+    }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
@@ -113,6 +251,7 @@ internal sealed partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        PersistWindowState();
         if (!AllowClose && TrayAvailable)
         {
             e.Cancel = true;
@@ -138,13 +277,15 @@ internal sealed partial class MainWindow : Window
 
     private void ApplyTheme(UserPreferencesModel prefs)
     {
-        DesktopApplication.SetAccent(prefs.ThemeLightPrimaryColor, prefs.ThemeDarkPrimaryColor);
         var variant = prefs.ThemeMode.ToLowerInvariant() switch
         {
             "dark" => ThemeVariant.Dark,
             "light" => ThemeVariant.Light,
             _ => ThemeVariant.Default
         };
+        var isDark = variant == ThemeVariant.Dark ||
+                     (variant == ThemeVariant.Default && ActualThemeVariant == ThemeVariant.Dark);
+        DesktopApplication.SetAccent(prefs.ThemeLightPrimaryColor, prefs.ThemeDarkPrimaryColor, isDark);
         RequestedThemeVariant = variant;
         if (Avalonia.Application.Current is not null)
             Avalonia.Application.Current.RequestedThemeVariant = variant;
@@ -307,6 +448,7 @@ internal sealed partial class MainWindow : Window
         var probeBtn = new Button { Content = "测试本地连通性", HorizontalAlignment = HorizontalAlignment.Left };
         probeBtn.Classes.Add("secondary");
 
+        FormDialog? form = null;
         pickNodeBtn.Click += async (_, _) =>
         {
             var acc = accounts[Math.Max(0, accBox.SelectedIndex)];
@@ -314,7 +456,7 @@ internal sealed partial class MainWindow : Window
             {
                 var nodes = await _workspace.GetNodesAsync(acc.Id);
                 var picker = new NodeSelectorDialog(nodes, selectedNodeId, defaultProtocol: typeBox.SelectedItem?.ToString());
-                var picked = await picker.ShowDialog<ProviderNodeModel?>(this);
+                var picked = await picker.ShowDialog<ProviderNodeModel?>(form ?? (Window)this);
                 if (picked is not null)
                 {
                     selectedNodeId = picked.Id;
@@ -348,7 +490,7 @@ internal sealed partial class MainWindow : Window
         nodeRow.Children.Add(nodeDisplay);
         nodeRow.Children.Add(pickNodeBtn);
 
-        var form = new FormDialog(editing is null ? "新建隧道" : $"编辑隧道 · {editing.Name}", "保存隧道");
+        form = new FormDialog(editing is null ? "新建隧道" : $"编辑隧道 · {editing.Name}", "保存隧道");
         form.AddField("所属供应商账号", accBox);
         form.AddField("隧道名称", nameBox);
         form.AddField("协议类型", typeBox);
@@ -392,18 +534,20 @@ internal sealed partial class MainWindow : Window
         var activateCheck = new CheckBox { Content = "安装完成后立即激活", IsChecked = true };
         var replaceCheck = new CheckBox { Content = "若同版本已存在则覆盖替换", IsChecked = false };
 
+        FormDialog? form = null;
         IStorageFile? pickedFile = null;
         var fileLabel = new TextBlock { Text = "未选择文件", FontSize = 12 };
         var pickFileBtn = new Button { Content = "选择本地安装包" };
         pickFileBtn.Classes.Add("secondary");
         pickFileBtn.Click += async (_, _) =>
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "选择 frpc 安装包", AllowMultiple = false });
+            var provider = form?.StorageProvider ?? StorageProvider;
+            var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "选择 frpc 安装包", AllowMultiple = false });
             pickedFile = files.FirstOrDefault();
             fileLabel.Text = pickedFile?.Name ?? "未选择文件";
         };
 
-        var form = new FormDialog(fromUrl ? "从直链安装 frpc" : "上传本地 frpc 安装包", "开始安装");
+        form = new FormDialog(fromUrl ? "从直链安装 frpc" : "上传本地 frpc 安装包", "开始安装");
         form.AddField("供应商", typeBox);
         form.AddField("版本号", versionBox);
         if (fromUrl)

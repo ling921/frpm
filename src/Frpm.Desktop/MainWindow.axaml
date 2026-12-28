@@ -7,11 +7,12 @@
         Title="FRPM · 内网穿透控制台"
         Width="1280" Height="840" MinWidth="980" MinHeight="640"
         CanResize="True" CanMinimize="True" CanMaximize="True"
-        SystemDecorations="None"
-        TransparencyLevelHint="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1"
         FontFamily="Inter, Segoe UI Variable, Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif"
         WindowStartupLocation="CenterScreen"
-        Background="Transparent">
+        Background="{DynamicResource FrpmCanvasBrush}">
   <Window.DataTemplates>
     <DataTemplate DataType="vm:OverviewViewModel"><views:OverviewView /></DataTemplate>
     <DataTemplate DataType="vm:TunnelsViewModel"><views:TunnelsView /></DataTemplate>
@@ -21,23 +22,31 @@
     <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
   </Window.DataTemplates>
 
-  <Border Background="{DynamicResource FrpmCanvasBrush}"
-          BorderBrush="{DynamicResource FrpmBorderBrush}"
-          BorderThickness="1"
-          CornerRadius="10"
-          ClipToBounds="True">
-    <Grid RowDefinitions="36,*">
+  <Grid RowDefinitions="38,*">
       <!-- Custom Frameless Titlebar -->
       <Border Grid.Row="0" Background="{DynamicResource FrpmSurfaceBrush}"
               BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="14,0,10,0"
                       VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Source="avares://Frpm.Desktop/Assets/frpm-store-icon.png" Width="20" Height="20" />
+            <Viewbox Width="20" Height="20" VerticalAlignment="Center">
+              <Canvas Width="64" Height="64">
+                <Rectangle Width="64" Height="64" RadiusX="16" RadiusY="16" Fill="#5468FF" />
+                <Path Data="M20,20 L32,32 L20,44 M44,20 L32,32 L44,44"
+                      Stroke="#FFFFFF" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" />
+                <Ellipse Canvas.Left="15" Canvas.Top="15" Width="10" Height="10" Fill="#BFC7FF" />
+                <Ellipse Canvas.Left="39" Canvas.Top="15" Width="10" Height="10" Fill="#BFC7FF" />
+                <Ellipse Canvas.Left="15" Canvas.Top="39" Width="10" Height="10" Fill="#BFC7FF" />
+                <Ellipse Canvas.Left="39" Canvas.Top="39" Width="10" Height="10" Fill="#BFC7FF" />
+                <Ellipse Canvas.Left="26" Canvas.Top="26" Width="12" Height="12" Fill="#FFFFFF" />
+              </Canvas>
+            </Viewbox>
             <TextBlock Text="FRPM" FontSize="13" FontWeight="SemiBold"
                        Foreground="{DynamicResource FrpmInkBrush}" VerticalAlignment="Center" />
-            <TextBlock Text="· 内网穿透控制台" FontSize="12"
-                       Foreground="{DynamicResource FrpmMutedBrush}" VerticalAlignment="Center" />
+            <Border Classes="versionPill" VerticalAlignment="Center">
+              <TextBlock Text="{Binding VersionTag}" Classes="mono" FontSize="10" FontWeight="Medium"
+                         Foreground="{DynamicResource FrpmAccentBrush}" VerticalAlignment="Center" />
+            </Border>
           </StackPanel>
 
           <Border x:Name="TitleDragRegion" Grid.Column="1" Background="Transparent" />
@@ -46,7 +55,17 @@
             <Border Width="10" Height="1" Background="{DynamicResource FrpmSecondaryInkBrush}" />
           </Button>
           <Button x:Name="MaximizeButton" Grid.Column="3" Classes="captionButton" ToolTip.Tip="最大化">
-            <Border Width="10" Height="10" BorderBrush="{DynamicResource FrpmSecondaryInkBrush}" BorderThickness="1" />
+            <Panel>
+              <Border x:Name="MaximizeIcon" Width="10" Height="10"
+                      BorderBrush="{DynamicResource FrpmSecondaryInkBrush}" BorderThickness="1" CornerRadius="1" />
+              <Grid x:Name="RestoreIcon" Width="11" Height="11" IsVisible="False">
+                <Border Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        BorderBrush="{DynamicResource FrpmSecondaryInkBrush}" BorderThickness="1" CornerRadius="1" />
+                <Border Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                        Background="{DynamicResource FrpmSurfaceBrush}"
+                        BorderBrush="{DynamicResource FrpmSecondaryInkBrush}" BorderThickness="1" CornerRadius="1" />
+              </Grid>
+            </Panel>
           </Button>
           <Button x:Name="CloseButton" Grid.Column="4" Classes="captionButton closeButton" ToolTip.Tip="关闭">
             <TextBlock Text="✕" FontSize="12" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
@@ -66,61 +85,110 @@
               <Button Grid.Row="0" Classes="secondary" HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Stretch" Padding="10,7"
                       Command="{Binding OpenPaletteCommand}">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="搜索或命令..." FontSize="12" Foreground="{DynamicResource FrpmMutedBrush}" VerticalAlignment="Center" />
-                  <Border Grid.Column="1" Background="{DynamicResource FrpmSubtleBrush}" BorderBrush="{DynamicResource FrpmBorderBrush}"
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <PathIcon Grid.Column="0" Width="13" Height="13" Foreground="{DynamicResource FrpmMutedBrush}"
+                            Data="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                  <TextBlock Grid.Column="1" Text="搜索或命令..." FontSize="12" Foreground="{DynamicResource FrpmMutedBrush}" VerticalAlignment="Center" />
+                  <Border Grid.Column="2" Background="{DynamicResource FrpmSubtleBrush}" BorderBrush="{DynamicResource FrpmBorderBrush}"
                           BorderThickness="1" CornerRadius="4" Padding="5,1">
                     <TextBlock Text="Ctrl K" FontSize="10" Classes="mono" Foreground="{DynamicResource FrpmMutedBrush}" />
                   </Border>
                 </Grid>
               </Button>
 
-              <!-- Navigation Items -->
+              <!-- Navigation Items with crisp SVG icons -->
               <StackPanel x:Name="SidebarNav" Grid.Row="1" Spacing="3">
-                <Button Content="概览" Classes="navItem" Classes.active="{Binding IsOverviewActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="overview" />
-                <Button Content="隧道" Classes="navItem" Classes.active="{Binding IsTunnelsActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="tunnels" />
-                <Button Content="供应商账号" Classes="navItem" Classes.active="{Binding IsProvidersActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="providers" />
-                <Button Content="CLI 版本" Classes="navItem" Classes.active="{Binding IsCliActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="cli" />
-                <Button Content="运行日志" Classes="navItem" Classes.active="{Binding IsRunsActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="runs" />
-                <Button Content="设置" Classes="navItem" Classes.active="{Binding IsSettingsActive}"
-                        Command="{Binding SelectPageCommand}" CommandParameter="settings" />
+                <Button Classes="navItem" Classes.active="{Binding IsOverviewActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="overview">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z" />
+                    <TextBlock Text="概览" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="navItem" Classes.active="{Binding IsTunnelsActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="tunnels">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z" />
+                    <TextBlock Text="隧道" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="navItem" Classes.active="{Binding IsProvidersActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="providers">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+                    <TextBlock Text="供应商账号" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="navItem" Classes.active="{Binding IsCliActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="cli">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-14-1.5l3.5-3.5L6 9.5 7.4 8.1 12.3 13l-4.9 4.9L6 16.5zm6.5-.5h5v-2h-5v2z" />
+                    <TextBlock Text="CLI 版本" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="navItem" Classes.active="{Binding IsRunsActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="runs">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
+                    <TextBlock Text="运行日志" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="navItem" Classes.active="{Binding IsSettingsActive}"
+                        Command="{Binding SelectPageCommand}" CommandParameter="settings">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Width="15" Height="15"
+                              Data="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.02 7.02 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
+                    <TextBlock Text="设置" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
 
               <!-- Sidebar Footer -->
               <Border Grid.Row="2" BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,1,0,0" Padding="4,10,4,0">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="本机直连模式" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource FrpmInkBrush}" />
-                  <TextBlock Text="无本地端口 · 进程内管理" FontSize="10" Foreground="{DynamicResource FrpmMutedBrush}" />
-                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="本机直连模式" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource FrpmInkBrush}" />
+                    <TextBlock Text="无本地端口 · 进程内管理" FontSize="10" Foreground="{DynamicResource FrpmMutedBrush}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="iconBtn" ToolTip.Tip="{Binding ThemeToggleLabel}"
+                          Command="{Binding ToggleQuickThemeCommand}" VerticalAlignment="Center">
+                    <PathIcon Width="14" Height="14"
+                              Data="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </Button>
+                </Grid>
               </Border>
             </Grid>
           </Border>
 
-          <!-- Main Content Area -->
-          <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+          <!-- Main Content Area (no outer margin so ScrollViewer hugs window right edge) -->
+          <Grid Grid.Column="1" RowDefinitions="Auto,*">
             <ProgressBar x:Name="BusyBar" Grid.Row="0" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
-                         Height="2" MinHeight="2" />
-
-            <!-- Toast / Status Banner -->
-            <Border Grid.Row="1" IsVisible="{Binding HasStatusMessage}" Margin="24,14,24,0"
-                    Background="{DynamicResource FrpmSurfaceBrush}"
-                    BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <TextBlock x:Name="StatusMessage" Text="{Binding StatusMessage}" FontSize="12"
-                           Foreground="{DynamicResource FrpmInkBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Button Grid.Column="1" Content="✕" Classes="ghost" Padding="6,2" Command="{Binding DismissStatusCommand}" />
-              </Grid>
-            </Border>
+                         Height="2" MinHeight="2" CornerRadius="0" />
 
             <!-- Active Page View -->
-            <ContentControl Grid.Row="2" Content="{Binding CurrentPage}" Margin="24,18,24,18" />
+            <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" />
           </Grid>
         </Grid>
+
+        <!-- Floating Toast Overlay (bottom-right, never shifts page layout) -->
+        <Border Classes="toast" IsVisible="{Binding HasStatusMessage}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,22,20" MaxWidth="440">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center"
+                     Fill="{DynamicResource FrpmRunningBrush}" IsVisible="{Binding !IsErrorStatus}" />
+            <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center"
+                     Fill="{DynamicResource FrpmDangerBrush}" IsVisible="{Binding IsErrorStatus}" />
+            <TextBlock x:Name="StatusMessage" Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12"
+                       Foreground="{DynamicResource FrpmInkBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Column="2" Content="✕" Classes="ghost" Padding="5,2" Command="{Binding DismissStatusCommand}" />
+          </Grid>
+        </Border>
 
         <!-- Hidden PageTitle anchor for accessibility / headless tests -->
         <TextBlock x:Name="PageTitle" Text="{Binding PageTitle}" IsVisible="False" />
@@ -130,7 +198,8 @@
           <Border Width="540" MaxHeight="440" VerticalAlignment="Top" Margin="0,72,0,0"
                   Background="{DynamicResource FrpmSurfaceBrush}"
                   BorderBrush="{DynamicResource FrpmBorderBrush}"
-                  BorderThickness="1" CornerRadius="14" ClipToBounds="True">
+                  BorderThickness="1" CornerRadius="14" ClipToBounds="True"
+                  BoxShadow="0 16 40 0 #40000000">
             <Grid RowDefinitions="Auto,*">
               <Border Grid.Row="0" BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -164,5 +233,4 @@
         </Grid>
       </Grid>
     </Grid>
-  </Border>
 </Window>

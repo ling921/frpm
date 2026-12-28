@@ -13,7 +13,19 @@ public sealed record TunnelModel(
     string? RuntimeMessage, DateTimeOffset UpdatedAt, string? ProviderDomain, string? NodeAddress,
     long? TodayTrafficInBytes = null,
     long? TodayTrafficOutBytes = null,
-    long? TotalTrafficBytes = null);
+    long? TotalTrafficBytes = null,
+    bool IsHidden = false,
+    bool IsPinned = false);
+
+/// <summary>
+/// 设置本机隐藏隧道状态。
+/// </summary>
+public sealed record SetTunnelHiddenRequest(bool IsHidden);
+
+/// <summary>
+/// 设置本机置顶隧道状态。
+/// </summary>
+public sealed record SetTunnelPinnedRequest(bool IsPinned);
 
 /// <summary>
 /// 创建或更新供应商隧道所需的参数。

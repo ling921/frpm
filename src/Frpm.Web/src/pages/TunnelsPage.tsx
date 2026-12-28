@@ -4,7 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   Pencil,
+  Pin,
+  PinOff,
   Play,
   Plus,
   Search,
@@ -50,7 +54,7 @@ export function TunnelsPage() {
   const confirm = useConfirm();
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'running' | 'stopped' | 'issue'>(
+  const [statusFilter, setStatusFilter] = useState<'all' | 'running' | 'stopped' | 'issue' | 'hidden'>(
     (searchParams.get('status') as any) || 'all',
   );
   const [providerFilter, setProviderFilter] = useState<string>('all');
@@ -152,31 +156,63 @@ export function TunnelsPage() {
     setDrawerOpen(true);
   };
 
+  const isDesiredRunning = (t: TunnelModel) => t.desiredState === 1 || t.desiredState === 'Running';
+
+  const visibleTunnels = useMemo(() => tunnels.filter((t) => !t.isHidden), [tunnels]);
+  const hiddenCount = useMemo(() => tunnels.filter((t) => t.isHidden).length, [tunnels]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tunnels.filter((t) => {
-      if (providerFilter !== 'all' && t.providerAccountId !== providerFilter) return false;
-      if (statusFilter === 'running' && !isTunnelRunning(t.runtimeState)) return false;
-      if (statusFilter === 'stopped' && (isTunnelRunning(t.runtimeState) || isTunnelFailed(t.runtimeState))) return false;
-      if (statusFilter === 'issue' && !isTunnelFailed(t.runtimeState) && t.remoteState !== 3 && t.remoteState !== 'RemoteMissing')
-        return false;
-      if (!q) return true;
-      return (
-        t.name.toLowerCase().includes(q) ||
-        (t.remark || '').toLowerCase().includes(q) ||
-        (t.remoteAddress || '').toLowerCase().includes(q) ||
-        (t.nodeName || '').toLowerCase().includes(q) ||
-        (t.localAddress || '').toLowerCase().includes(q) ||
-        String(t.localPort || '').includes(q)
-      );
-    });
+    return tunnels
+      .filter((t) => {
+        if (statusFilter === 'hidden') {
+          if (!t.isHidden) return false;
+        } else {
+          if (t.isHidden) return false;
+          if (statusFilter === 'running' && !isTunnelRunning(t.runtimeState)) return false;
+          if (statusFilter === 'stopped' && (isTunnelRunning(t.runtimeState) || isTunnelFailed(t.runtimeState))) return false;
+          if (statusFilter === 'issue' && !isTunnelFailed(t.runtimeState) && t.remoteState !== 3 && t.remoteState !== 'RemoteMissing')
+            return false;
+        }
+        if (providerFilter !== 'all' && t.providerAccountId !== providerFilter) return false;
+        if (!q) return true;
+        return (
+          t.name.toLowerCase().includes(q) ||
+          (t.remark || '').toLowerCase().includes(q) ||
+          (t.remoteAddress || '').toLowerCase().includes(q) ||
+          (t.nodeName || '').toLowerCase().includes(q) ||
+          (t.localAddress || '').toLowerCase().includes(q) ||
+          String(t.localPort || '').includes(q)
+        );
+      })
+      .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
   }, [tunnels, search, statusFilter, providerFilter]);
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, start }: { id: string; start: boolean }) =>
       start ? api.tunnels.start(id) : api.tunnels.stop(id),
     onSuccess: (_, v) => {
-      toast.success(v.start ? '已启动隧道' : '已停止隧道');
+      toast.success(v.start ? '已启动隧道' : '已停止隧道并取消自启');
+      invalidate();
+    },
+    onError: (e: any) => toast.error(e?.message || '操作失败'),
+  });
+
+  const hideMutation = useMutation({
+    mutationFn: ({ id, isHidden }: { id: string; isHidden: boolean }) =>
+      api.tunnels.setHidden(id, isHidden),
+    onSuccess: (_, v) => {
+      toast.success(v.isHidden ? '已在本机隐藏该隧道' : '已恢复显示该隧道');
+      invalidate();
+    },
+    onError: (e: any) => toast.error(e?.message || '操作失败'),
+  });
+
+  const pinMutation = useMutation({
+    mutationFn: ({ id, isPinned }: { id: string; isPinned: boolean }) =>
+      api.tunnels.setPinned(id, isPinned),
+    onSuccess: (_, v) => {
+      toast.success(v.isPinned ? '已置顶该隧道' : '已取消置顶');
       invalidate();
     },
     onError: (e: any) => toast.error(e?.message || '操作失败'),
@@ -201,10 +237,12 @@ export function TunnelsPage() {
   });
 
   const batchMutation = useMutation({
-    mutationFn: async (action: 'start' | 'stop' | 'kick' | 'delete') => {
+    mutationFn: async (action: 'start' | 'stop' | 'kick' | 'delete' | 'hide' | 'unhide') => {
       if (action === 'start') return api.tunnels.batchStart(selectedIds);
       if (action === 'stop') return api.tunnels.batchStop(selectedIds);
       if (action === 'kick') return api.tunnels.batchKick(selectedIds);
+      if (action === 'hide') return api.tunnels.batchHidden(selectedIds, true);
+      if (action === 'unhide') return api.tunnels.batchHidden(selectedIds, false);
       return api.tunnels.batchDelete(selectedIds);
     },
     onSuccess: (res) => {
@@ -348,7 +386,7 @@ export function TunnelsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-ink">隧道管理</h1>
           <p className="text-xs text-ink-muted mt-0.5">
-            共 {tunnels.length} 条隧道 · 支持批量控制、一键复制地址与本地端口连通性探测
+            共 {visibleTunnels.length} 条可见隧道{hiddenCount > 0 ? `（已隐藏 ${hiddenCount} 条）` : ''} · 支持置顶、本机隐藏与批量控制
           </p>
         </div>
         <Button variant="primary" size="sm" onClick={openCreate} disabled={accounts.length === 0}>
@@ -369,20 +407,24 @@ export function TunnelsPage() {
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-subtle border border-line self-start">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-subtle border border-line self-start max-w-full overflow-x-auto">
           {(
             [
-              ['all', '全部'],
+              ['all', `全部 (${visibleTunnels.length})`],
               ['running', '运行中'],
               ['stopped', '已停止'],
               ['issue', '异常'],
+              ['hidden', `已隐藏 (${hiddenCount})`],
             ] as const
           ).map(([val, label]) => (
             <button
               key={val}
               type="button"
-              onClick={() => setStatusFilter(val)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              onClick={() => {
+                setStatusFilter(val);
+                setSelectedIds([]);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 statusFilter === val
                   ? 'bg-surface text-ink shadow-2xs'
                   : 'text-ink-muted hover:text-ink'
@@ -435,7 +477,163 @@ export function TunnelsPage() {
           }
         />
       ) : (
-        <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <>
+          {/* Mobile Card View (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {filtered.map((t) => {
+              const state = runtimeStateInfo(t.runtimeState);
+              const running = isTunnelRunning(t.runtimeState);
+              const failed = isTunnelFailed(t.runtimeState);
+              const pendingAutoStart = failed && isDesiredRunning(t);
+              const addresses = tunnelPublicAddresses(t);
+              const local = tunnelLocalEndpoint(t);
+              const todayBytes = (t.todayTrafficInBytes || 0) + (t.todayTrafficOutBytes || 0);
+              const acc = accounts.find((a) => a.id === t.providerAccountId);
+              return (
+                <Card key={t.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(t.id)}
+                        onChange={() => toggleSelect(t.id)}
+                        className="mt-1 rounded border-line accent-accent cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {t.isPinned && !t.isHidden && (
+                            <Pin className="w-3.5 h-3.5 text-accent shrink-0" />
+                          )}
+                          <span className="font-medium text-sm text-ink truncate">{t.name}</span>
+                          <Badge tone="neutral" className="uppercase font-mono text-[10px] py-0">
+                            {t.type}
+                          </Badge>
+                        </div>
+                        <div className="text-[11px] text-ink-muted mt-0.5 truncate">
+                          {t.providerAccountName} · {t.nodeName || t.nodeId || '未指定节点'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Badge tone={state.tone}>
+                        <StatusDot tone={state.tone} pulse={running} />
+                        <span>{state.label}</span>
+                      </Badge>
+                      {pendingAutoStart && (
+                        <Badge tone="warning" className="text-[10px] py-0">
+                          待自启
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs">
+                    {addresses.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-ink-muted shrink-0">公网</span>
+                        <AddressList addresses={addresses} />
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-ink-secondary">
+                      <span className="font-mono truncate">→ {local}</span>
+                      <span className="font-mono text-[11px] text-ink-muted shrink-0">
+                        {todayBytes > 0 ? `今日 ${formatBytes(todayBytes)}` : ''}
+                      </span>
+                    </div>
+                    {failed && t.runtimeMessage && (
+                      <div className="text-[11px] text-danger bg-danger/10 rounded-md px-2.5 py-1.5 break-words">
+                        {t.runtimeMessage}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-line flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      {pendingAutoStart && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={toggleMutation.isPending}
+                          onClick={() => toggleMutation.mutate({ id: t.id, start: false })}
+                        >
+                          <Square className="w-3 h-3 text-warning" />
+                          <span>停止自启</span>
+                        </Button>
+                      )}
+                      <Button
+                        variant={running ? 'secondary' : 'primary'}
+                        size="sm"
+                        disabled={toggleMutation.isPending}
+                        onClick={() => toggleMutation.mutate({ id: t.id, start: !running })}
+                      >
+                        {running ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                        <span>{running ? '停止' : '启动'}</span>
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      {!t.isHidden && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => pinMutation.mutate({ id: t.id, isPinned: !t.isPinned })}
+                          title={t.isPinned ? '取消置顶' : '置顶'}
+                        >
+                          {t.isPinned ? <PinOff className="w-3.5 h-3.5 text-accent" /> : <Pin className="w-3.5 h-3.5" />}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={async () => {
+                          if (!t.isHidden && (running || pendingAutoStart)) {
+                            const ok = await confirm({
+                              title: '隐藏隧道',
+                              description: `隐藏「${t.name}」将同时停止该隧道在本机的运行并取消自启，不会影响远端及其他设备。确定继续吗？`,
+                              confirmText: '确认隐藏',
+                            });
+                            if (!ok) return;
+                          }
+                          hideMutation.mutate({ id: t.id, isHidden: !t.isHidden });
+                        }}
+                        title={t.isHidden ? '取消隐藏' : '在本机隐藏'}
+                      >
+                        {t.isHidden ? <Eye className="w-3.5 h-3.5 text-accent" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => navigate(`/runs?tunnelId=${t.id}`)} title="查看日志">
+                        <Terminal className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => openEdit(t)} title="编辑">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </Button>
+                      {acc?.capabilities.supportsKick && (
+                        <Button variant="ghost" size="icon" onClick={() => kickMutation.mutate(t.id)} title="强制下线">
+                          <Zap className="w-3.5 h-3.5 text-warning" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: '删除隧道',
+                            description: `确定删除隧道「${t.name}」吗？若远端仍存在该隧道，也将同步停止并删除远端配置。`,
+                            confirmText: '确认删除',
+                          });
+                          if (ok) deleteMutation.mutate(t.id);
+                        }}
+                        title="删除"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-danger" />
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table View (>= md) */}
+          <Card className="hidden md:flex flex-1 min-h-0 flex-col overflow-hidden">
           <div className="overflow-auto flex-1">
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-subtle shadow-[inset_0_-1px_0_var(--border-default)]">
@@ -461,6 +659,7 @@ export function TunnelsPage() {
                   const state = runtimeStateInfo(t.runtimeState);
                   const running = isTunnelRunning(t.runtimeState);
                   const failed = isTunnelFailed(t.runtimeState);
+                  const pendingAutoStart = failed && isDesiredRunning(t);
                   const addresses = tunnelPublicAddresses(t);
                   const local = tunnelLocalEndpoint(t);
                   const todayBytes = (t.todayTrafficInBytes || 0) + (t.todayTrafficOutBytes || 0);
@@ -477,6 +676,9 @@ export function TunnelsPage() {
                       </td>
                       <td className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-2">
+                          {t.isPinned && !t.isHidden && (
+                            <Pin className="w-3.5 h-3.5 text-accent shrink-0" />
+                          )}
                           <span className="font-medium text-ink">{t.name}</span>
                           <Badge tone="neutral" className="uppercase font-mono text-[10px] py-0">
                             {t.type}
@@ -492,10 +694,17 @@ export function TunnelsPage() {
                         )}
                       </td>
                       <td className="py-3 px-3 align-middle whitespace-nowrap">
-                        <Badge tone={state.tone}>
-                          <StatusDot tone={state.tone} pulse={running} />
-                          <span>{state.label}</span>
-                        </Badge>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Badge tone={state.tone}>
+                            <StatusDot tone={state.tone} pulse={running} />
+                            <span>{state.label}</span>
+                          </Badge>
+                          {pendingAutoStart && (
+                            <Badge tone="warning" className="text-[10px] py-0">
+                              待自启
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 align-middle">
                         <AddressList addresses={addresses} />
@@ -508,6 +717,18 @@ export function TunnelsPage() {
                       </td>
                       <td className="py-3 pl-3 pr-4 align-middle text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
+                          {pendingAutoStart && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={toggleMutation.isPending}
+                              onClick={() => toggleMutation.mutate({ id: t.id, start: false })}
+                              title="停止自动重试并取消重启自启"
+                            >
+                              <Square className="w-3 h-3 text-warning" />
+                              <span>停止自启</span>
+                            </Button>
+                          )}
                           <Button
                             variant={running ? 'secondary' : 'primary'}
                             size="sm"
@@ -516,6 +737,42 @@ export function TunnelsPage() {
                           >
                             {running ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                             <span>{running ? '停止' : '启动'}</span>
+                          </Button>
+                          {!t.isHidden && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => pinMutation.mutate({ id: t.id, isPinned: !t.isPinned })}
+                              title={t.isPinned ? '取消置顶' : '置顶'}
+                            >
+                              {t.isPinned ? (
+                                <PinOff className="w-3.5 h-3.5 text-accent" />
+                              ) : (
+                                <Pin className="w-3.5 h-3.5" />
+                              )}
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={async () => {
+                              if (!t.isHidden && (running || pendingAutoStart)) {
+                                const ok = await confirm({
+                                  title: '隐藏隧道',
+                                  description: `隐藏「${t.name}」将同时停止该隧道在本机的运行并取消自启，不会影响远端及其他设备。确定继续吗？`,
+                                  confirmText: '确认隐藏',
+                                });
+                                if (!ok) return;
+                              }
+                              hideMutation.mutate({ id: t.id, isHidden: !t.isHidden });
+                            }}
+                            title={t.isHidden ? '取消隐藏（恢复显示）' : '在本机隐藏'}
+                          >
+                            {t.isHidden ? (
+                              <Eye className="w-3.5 h-3.5 text-accent" />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            )}
                           </Button>
                           <Button
                             variant="ghost"
@@ -562,11 +819,12 @@ export function TunnelsPage() {
             </table>
           </div>
         </Card>
+        </>
       )}
 
       {/* Floating Batch Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl bg-surface border border-line-strong shadow-2xl flex items-center gap-2.5">
+        <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 z-40 px-3.5 py-2.5 rounded-2xl bg-surface border border-line-strong shadow-2xl flex flex-wrap items-center justify-center gap-2">
           <span className="text-xs font-medium text-ink px-1">已选 {selectedIds.length} 条</span>
           <div className="h-4 w-px bg-line" />
           <Button size="sm" variant="secondary" disabled={batchMutation.isPending} onClick={() => batchMutation.mutate('start')}>
@@ -575,6 +833,15 @@ export function TunnelsPage() {
           <Button size="sm" variant="secondary" disabled={batchMutation.isPending} onClick={() => batchMutation.mutate('stop')}>
             <Square className="w-3 h-3 text-warning" /> 批量停止
           </Button>
+          {statusFilter === 'hidden' ? (
+            <Button size="sm" variant="secondary" disabled={batchMutation.isPending} onClick={() => batchMutation.mutate('unhide')}>
+              <Eye className="w-3 h-3 text-accent" /> 批量恢复显示
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" disabled={batchMutation.isPending} onClick={() => batchMutation.mutate('hide')}>
+              <EyeOff className="w-3 h-3" /> 批量隐藏
+            </Button>
+          )}
           <Button
             size="sm"
             variant="danger"

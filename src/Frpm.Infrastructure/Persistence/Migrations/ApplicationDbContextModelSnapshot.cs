@@ -12,7 +12,7 @@ namespace Frpm.Infrastructure.Persistence.Migrations;
 [DbContext(typeof(ApplicationDbContext))]
 partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 {
-    public override string LastMigrationId => "20261225090000_ReplaceIdentityWithUserAccounts";
+    public override string LastMigrationId => "20261228113000_AddTunnelLocalVisibility";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -191,6 +191,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<int>("DesiredState")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsPinned")
                     .HasColumnType("INTEGER");
 
                 b.Property<DateTimeOffset>("LastSeenRemoteAt")

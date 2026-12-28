@@ -22,6 +22,8 @@ public sealed class Tunnel
     public TunnelDesiredState DesiredState { get; set; } = TunnelDesiredState.Stopped;
     public TunnelRuntimeState RuntimeState { get; set; } = TunnelRuntimeState.Stopped;
     public string? RuntimeMessage { get; set; }
+    public bool IsHidden { get; set; }
+    public bool IsPinned { get; set; }
     public long? TodayTrafficInBytes { get; set; }
     public long? TodayTrafficOutBytes { get; set; }
     public long? TotalTrafficBytes { get; set; }

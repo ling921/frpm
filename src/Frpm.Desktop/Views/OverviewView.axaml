@@ -4,7 +4,7 @@
              x:Class="Frpm.Desktop.Views.OverviewView"
              x:DataType="vm:OverviewViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="18" Margin="0,0,0,12">
+    <StackPanel Spacing="18" Margin="24,18,20,24">
       <!-- Page Header -->
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="2">

@@ -25,6 +25,11 @@ on:
         required: true
         default: false
         type: boolean
+      sync_store_screenshots:
+        description: 'Upload assets/store-screenshots images alongside the Store package'
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -220,36 +225,27 @@ jobs:
           TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
           CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
-          SELLER_ID: ${{ secrets.SELLER_ID }}
+          SYNC_SCREENSHOTS: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_store_screenshots }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:CLIENT_ID) -or [string]::IsNullOrWhiteSpace($env:TENANT_ID)) {
+          if ([string]::IsNullOrWhiteSpace($env:CLIENT_ID) -or [string]::IsNullOrWhiteSpace($env:TENANT_ID) -or [string]::IsNullOrWhiteSpace($env:CLIENT_SECRET)) {
             Write-Host "Azure AD credentials not provided; skipping Microsoft Store submission."
             exit 0
           }
-          $cliDir = Join-Path $env:RUNNER_TEMP 'msstore-cli'
-          New-Item -ItemType Directory -Force -Path $cliDir | Out-Null
-          $cliZip = Join-Path $cliDir 'MSStoreCLI-win-x64.zip'
-          Invoke-WebRequest -Uri 'https://github.com/microsoft/msstore-cli/releases/latest/download/MSStoreCLI-win-x64.zip' -OutFile $cliZip
-          Expand-Archive -Path $cliZip -DestinationPath $cliDir -Force
-          $env:PATH = "$cliDir;$env:PATH"
-          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
           $packages = @(Get-ChildItem -LiteralPath publish/msix -Filter '*.msixupload' -File)
           if ($packages.Count -ne 1) { throw 'Expected exactly one Store upload package.' }
-          msstore publish $packages[0].FullName -id 9NQHDN7WR30L --noCommit
-          if ($LASTEXITCODE -ne 0) { throw "Store submission failed (exit $LASTEXITCODE)." }
-          $notes = Get-Content -LiteralPath publish/msix/release-notes.json -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
-          $raw = msstore submission get 9NQHDN7WR30L
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read Store submission.' }
-          $submission = ($raw -join "`n") | ConvertFrom-Json -AsHashtable
-          if (!$submission.Listings -or $submission.Listings.Count -eq 0) { throw 'No Store listings found.' }
-          foreach ($language in $submission.Listings.Keys) {
-            $text = if ($notes.ContainsKey($language)) { $notes[$language] } else { $notes['en-us'] }
-            $submission.Listings[$language].BaseListing.ReleaseNotes = $text
+          $submitArgs = @{
+            TenantId             = $env:TENANT_ID
+            ClientId             = $env:CLIENT_ID
+            ClientSecret         = $env:CLIENT_SECRET
+            ApplicationId        = '9NQHDN7WR30L'
+            PackagePath          = $packages[0].FullName
+            ReleaseNotesPath     = 'publish/msix/release-notes.json'
+            ScreenshotsDirectory = 'assets/store-screenshots'
           }
-          msstore submission update 9NQHDN7WR30L ($submission | ConvertTo-Json -Depth 100 -Compress)
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot update Store release notes.' }
-          msstore submission publish 9NQHDN7WR30L
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot commit Store submission.' }
+          if ($env:SYNC_SCREENSHOTS -eq 'true') {
+            $submitArgs['SyncScreenshots'] = $true
+          }
+          & installer/msix/Submit-FrpmStore.ps1 @submitArgs
 
   docker-publish:
     name: Build and publish Docker image

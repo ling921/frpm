@@ -39,6 +39,7 @@ public sealed partial class RunsViewModel : ViewModelBase
     private readonly List<string> _rawLines = [];
     private long _cursor;
     private Guid? _loadedRunId;
+    private bool _isPolling;
 
     [ObservableProperty] private TunnelFilterOption? _selectedTunnelFilter;
     [ObservableProperty] private RunListItemViewModel? _selectedRun;
@@ -134,7 +135,8 @@ public sealed partial class RunsViewModel : ViewModelBase
 
     public async Task PollSelectedLogAsync(CancellationToken ct = default)
     {
-        if (SelectedRun is not { } run) return;
+        if (SelectedRun is not { } run || _isPolling) return;
+        _isPolling = true;
         var runId = run.Id;
         try
         {
@@ -151,6 +153,10 @@ public sealed partial class RunsViewModel : ViewModelBase
         catch
         {
             // ignore transient tail errors
+        }
+        finally
+        {
+            _isPolling = false;
         }
     }
 

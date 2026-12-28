@@ -4,7 +4,7 @@
              x:Class="Frpm.Desktop.Views.CliPackagesView"
              x:DataType="vm:CliPackagesViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16">
+    <StackPanel Spacing="16" Margin="24,18,20,24">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="2">
           <TextBlock Text="CLI 版本" Classes="pageTitle" />

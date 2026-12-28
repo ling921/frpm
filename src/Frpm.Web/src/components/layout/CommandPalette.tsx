@@ -66,10 +66,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       tunnels
         .filter(
           (t) =>
-            !q ||
-            t.name.toLowerCase().includes(q) ||
-            (t.remoteAddress || '').toLowerCase().includes(q) ||
-            (t.providerAccountName || '').toLowerCase().includes(q),
+            !t.isHidden &&
+            (!q ||
+              t.name.toLowerCase().includes(q) ||
+              (t.remoteAddress || '').toLowerCase().includes(q) ||
+              (t.providerAccountName || '').toLowerCase().includes(q)),
         )
         .slice(0, 6),
     [tunnels, q],

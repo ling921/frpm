@@ -1,6 +1,28 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Minimalist Modern Console (Linear / shadcn Zinc) Styles -->
+
+  <!-- Never overlap scrollbars on top of right-aligned controls -->
+  <Style Selector="ScrollViewer">
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+
+  <!-- Crisp input & control defaults -->
+  <Style Selector="TextBox">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="34" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="CornerRadius" Value="99" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmAccentBrush}" />
+  </Style>
+
+  <!-- Cards & Containers -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource FrpmSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
@@ -33,6 +55,23 @@
     <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
   </Style>
 
+  <Style Selector="Border.versionPill">
+    <Setter Property="CornerRadius" Value="99" />
+    <Setter Property="Padding" Value="7,1" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource FrpmAccentSoftBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Border.toast">
+    <Setter Property="Background" Value="{DynamicResource FrpmSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="BoxShadow" Value="0 8 24 0 #26000000" />
+  </Style>
+
   <Style Selector="Border.listRow">
     <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -43,6 +82,7 @@
     <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
   </Style>
 
+  <!-- Typography -->
   <Style Selector="TextBlock.pageTitle">
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -71,6 +111,7 @@
     <Setter Property="FontSize" Value="12" />
   </Style>
 
+  <!-- Buttons -->
   <Style Selector="Button:not(:disabled)">
     <Setter Property="Cursor" Value="Hand" />
   </Style>
@@ -86,7 +127,13 @@
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
     <Setter Property="Opacity" Value="0.9" />
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="Opacity" Value="0.82" />
   </Style>
 
   <Style Selector="Button.secondary">
@@ -101,6 +148,7 @@
   </Style>
   <Style Selector="Button.secondary:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
   </Style>
 
   <Style Selector="Button.ghost">
@@ -116,6 +164,32 @@
     <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
   </Style>
 
+  <Style Selector="Button.iconBtn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmSecondaryInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.iconBtn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
+  </Style>
+
+  <Style Selector="Button.iconBtn.dangerIcon">
+    <Setter Property="Foreground" Value="#DC2626" />
+    <Setter Property="BorderBrush" Value="#33DC2626" />
+  </Style>
+  <Style Selector="Button.iconBtn.dangerIcon:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1ADC2626" />
+    <Setter Property="Foreground" Value="#DC2626" />
+  </Style>
+
   <Style Selector="Button.danger">
     <Setter Property="Background" Value="#1ADC2626" />
     <Setter Property="Foreground" Value="#DC2626" />
@@ -126,13 +200,79 @@
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#2BDC2626" />
+    <Setter Property="Foreground" Value="#DC2626" />
+  </Style>
 
+  <!-- Segmented filter / mode button -->
+  <Style Selector="Button.segment">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmSecondaryInkBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="11,5" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.segment:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
+  </Style>
+  <Style Selector="Button.segment.active">
+    <Setter Property="Background" Value="{DynamicResource FrpmSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.segment.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
+  </Style>
+
+  <!-- Accent Preset Chip -->
+  <Style Selector="Button.accentChip">
+    <Setter Property="Background" Value="{DynamicResource FrpmSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.accentChip:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+  </Style>
+  <Style Selector="Button.accentChip.active">
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Background" Value="{DynamicResource FrpmAccentSoftBrush}" />
+  </Style>
+
+  <!-- Link Button -->
+  <Style Selector="Button.linkBtn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="2,1" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.linkBtn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="Opacity" Value="0.8" />
+  </Style>
+
+  <!-- Sidebar Navigation -->
   <Style Selector="Button.navItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource FrpmSecondaryInkBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Padding" Value="10,8" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="FontSize" Value="13" />
@@ -147,21 +287,117 @@
     <Setter Property="Foreground" Value="{DynamicResource FrpmAccentBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+  <Style Selector="Button.navItem.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmAccentSoftBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FrpmAccentBrush}" />
+  </Style>
 
+  <!-- Window Caption Buttons -->
   <Style Selector="Button.captionButton">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinWidth" Value="44" />
-    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="MinHeight" Value="38" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.captionButton:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
   </Style>
+  <Style Selector="Button.captionButton.snapHover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+  </Style>
   <Style Selector="Button.captionButton.closeButton:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#DC2626" />
     <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <!-- Dark Terminal Log Viewer: lock dark background & crisp text across all states -->
+  <Style Selector="TextBox.terminalLog">
+    <Setter Property="Background" Value="#0C0C0E" />
+    <Setter Property="Foreground" Value="#E4E4E7" />
+    <Setter Property="CaretBrush" Value="#E4E4E7" />
+    <Setter Property="SelectionBrush" Value="#4F46E5" />
+    <Setter Property="SelectionForegroundBrush" Value="#FFFFFF" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBox.terminalLog /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#0C0C0E" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="TextBox.terminalLog:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#0C0C0E" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.terminalLog:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#0C0C0E" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.terminalLog:pointerover">
+    <Setter Property="Foreground" Value="#E4E4E7" />
+  </Style>
+  <Style Selector="TextBox.terminalLog:focus">
+    <Setter Property="Foreground" Value="#E4E4E7" />
+  </Style>
+
+  <!-- Dark Terminal Filter Input -->
+  <Style Selector="TextBox.terminalFilter">
+    <Setter Property="Background" Value="#18181B" />
+    <Setter Property="Foreground" Value="#F4F4F5" />
+    <Setter Property="CaretBrush" Value="#F4F4F5" />
+    <Setter Property="BorderBrush" Value="#27272A" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <Style Selector="TextBox.terminalFilter /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#18181B" />
+    <Setter Property="BorderBrush" Value="#27272A" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox.terminalFilter:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#202026" />
+    <Setter Property="BorderBrush" Value="#3F3F46" />
+  </Style>
+  <Style Selector="TextBox.terminalFilter:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#18181B" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FrpmAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox.terminalFilter /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="#71717A" />
+  </Style>
+
+  <!-- Terminal Header Ghost Buttons -->
+  <Style Selector="Button.terminalBtn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#D4D4D8" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.terminalBtn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#27272A" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <!-- Run History ListBox Items -->
+  <Style Selector="ListBox.runHistory ListBoxItem">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="Margin" Value="6,2" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.runHistory ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmSubtleBrush}" />
+  </Style>
+  <Style Selector="ListBox.runHistory ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FrpmAccentSoftBrush}" />
   </Style>
 </Styles>

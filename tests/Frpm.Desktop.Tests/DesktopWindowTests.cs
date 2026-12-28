@@ -35,6 +35,10 @@ public sealed class TestApplication : Avalonia.Application
         });
         Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
         {
+            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")
+        });
+        Styles.Add(new StyleInclude(new Uri("avares://Frpm.Desktop/"))
+        {
             Source = new Uri("avares://Frpm.Desktop/Themes/ModernTheme.axaml")
         });
     }
@@ -46,7 +50,8 @@ public sealed class DesktopWindowTests
     {
         var sidebar = window.FindControl<StackPanel>("SidebarNav")!;
         var navBtn = sidebar.GetVisualDescendants().OfType<Button>()
-            .Single(b => b.Content?.ToString() == pageLabel);
+            .Single(b => b.Content?.ToString() == pageLabel
+                || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == pageLabel));
         navBtn.Command!.Execute(navBtn.CommandParameter);
 
         var busy = window.FindControl<ProgressBar>("BusyBar")!;
@@ -125,8 +130,8 @@ public sealed class DesktopWindowTests
             }
 
             // Switch to dark theme in Settings and save
-            var mode = window.GetVisualDescendants().OfType<ComboBox>().First();
-            mode.SelectedItem = "dark";
+            var darkBtn = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == "深色模式");
+            darkBtn.Command!.Execute(darkBtn.CommandParameter);
             var save = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == "保存外观");
             save.Command!.Execute(save.CommandParameter);
             using var saveTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -298,5 +303,184 @@ public sealed class DesktopWindowTests
 
         var remainingTunnels = await runtime.Workspace.GetTunnelsAsync();
         Assert.Empty(remainingTunnels);
+    }
+
+    [AvaloniaFact]
+    public void NodeSelectorDialog_constructs_and_filters_without_null_reference()
+    {
+        var nodes = new[]
+        {
+            new Frpm.Abstractions.Models.ProviderNodeModel(
+                Id: "28",
+                Name: "绍兴电信-1",
+                Region: "浙江",
+                Address: "cn-zj.example.com",
+                Description: "测试节点",
+                Available: true,
+                LoadPercent: 32,
+                IsOnline: true,
+                Bandwidth: "100Mbps",
+                TrafficRatio: 1.0,
+                IsVip: false,
+                NeedKyc: true,
+                NeedBeian: false,
+                AllowedTypes: "tcp,udp"),
+            new Frpm.Abstractions.Models.ProviderNodeModel(
+                Id: "42",
+                Name: "香港 VIP-1",
+                Region: "香港",
+                Address: "hk.example.com",
+                Description: "建站节点",
+                Available: true,
+                LoadPercent: 18,
+                IsOnline: true,
+                Bandwidth: "200Mbps",
+                TrafficRatio: 1.5,
+                IsVip: true,
+                NeedKyc: false,
+                NeedBeian: false,
+                AllowedTypes: "tcp,http,https")
+        };
+
+        var dialog = new NodeSelectorDialog(nodes, selectedNodeId: "28", defaultProtocol: "tcp");
+        try
+        {
+            dialog.Show();
+            Assert.Equal("28", dialog.SelectedNode?.Id);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [Fact]
+    public void Window_state_store_restores_valid_position_and_recovers_offscreen_coordinates()
+    {
+        var primary = new PixelRect(0, 0, 1920, 1040);
+        var secondary = new PixelRect(1920, 0, 1920, 1040);
+
+        // 1. Valid saved position on secondary monitor is preserved
+        var valid = DesktopWindowStateStore.ResolvePlacement(
+            new SavedWindowState(2100, 120, 1360, 860, IsMaximized: false),
+            [primary, secondary],
+            minWidth: 980,
+            minHeight: 640,
+            scaling: 1.0);
+        Assert.NotNull(valid);
+        Assert.False(valid!.UseCenterScreen);
+        Assert.Equal(new PixelPoint(2100, 120), valid.Position);
+        Assert.Equal(1360, valid.Width);
+        Assert.Equal(860, valid.Height);
+
+        // 2. Unplugged secondary monitor (or Windows -32000 minimized coords) falls back to CenterScreen
+        var unplugged = DesktopWindowStateStore.ResolvePlacement(
+            new SavedWindowState(2100, 120, 1360, 860, IsMaximized: true),
+            [primary],
+            minWidth: 980,
+            minHeight: 640,
+            scaling: 1.0);
+        Assert.NotNull(unplugged);
+        Assert.True(unplugged!.UseCenterScreen);
+        Assert.Null(unplugged.Position);
+        Assert.True(unplugged.IsMaximized);
+
+        // 3. Oversized dimensions clamp cleanly to primary working area
+        var oversized = DesktopWindowStateStore.ResolvePlacement(
+            new SavedWindowState(-32000, -32000, 3200, 2000, IsMaximized: false),
+            [primary],
+            minWidth: 980,
+            minHeight: 640,
+            scaling: 1.0);
+        Assert.NotNull(oversized);
+        Assert.True(oversized!.UseCenterScreen);
+        Assert.Equal(1920, oversized.Width);
+        Assert.Equal(1040, oversized.Height);
+
+        // 4. Round-trip save & load on disk
+        var dir = Path.Combine(Path.GetTempPath(), $"frpm-winstate-{Guid.NewGuid():N}");
+        try
+        {
+            var saved = new SavedWindowState(240, 140, 1280, 840, IsMaximized: false);
+            DesktopWindowStateStore.Save(dir, saved);
+            Assert.Equal(saved, DesktopWindowStateStore.Load(dir));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Hiding_and_pinning_tunnels_updates_visibility_sorting_and_stops_autostart()
+    {
+        await using var runtime = new TestRuntime();
+        await runtime.StartAsync(seed: true);
+        var factory = runtime.Host.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+
+        var tunnels = await runtime.Workspace.GetTunnelsAsync();
+        Assert.Equal(2, tunnels.Count);
+        var first = tunnels[0];
+        var second = tunnels[1];
+
+        // Pin second tunnel -> moves to top
+        await runtime.Workspace.SetTunnelPinnedAsync(second.Id, true);
+        var afterPin = await runtime.Workspace.GetTunnelsAsync();
+        Assert.Equal(second.Id, afterPin[0].Id);
+        Assert.True(afterPin[0].IsPinned);
+
+        // Simulate first tunnel failed with DesiredState=Running
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            var entity = await db.Tunnels.SingleAsync(t => t.Id == first.Id);
+            entity.DesiredState = TunnelDesiredState.Running;
+            entity.RuntimeState = TunnelRuntimeState.Failed;
+            await db.SaveChangesAsync();
+        }
+
+        var failedSnapshot = (await runtime.Workspace.GetTunnelsAsync()).Single(t => t.Id == first.Id);
+        Assert.True(Frpm.Abstractions.Models.TunnelActionEvaluator.CanStop(failedSnapshot, out _));
+
+        // Hiding a tunnel with DesiredState=Running stops it and excludes it from Dashboard & StartAll
+        await runtime.Workspace.SetTunnelHiddenAsync(first.Id, true);
+        Assert.Equal(1, runtime.Supervisor.Stops);
+
+        var dashboard = await runtime.Workspace.GetDashboardAsync();
+        Assert.Equal(1, dashboard.TunnelCount);
+
+        await runtime.Workspace.SetAllTunnelsRunningAsync(true);
+        Assert.Equal(1, runtime.Supervisor.Starts);
+    }
+
+    [AvaloniaFact]
+    public async Task Failed_tunnel_with_desired_running_shows_stop_autostart_button()
+    {
+        await using var runtime = new TestRuntime();
+        await runtime.StartAsync(seed: true);
+        var factory = runtime.Host.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            var tunnel = await db.Tunnels.OrderBy(item => item.Name).FirstAsync();
+            tunnel.DesiredState = TunnelDesiredState.Running;
+            tunnel.RuntimeState = TunnelRuntimeState.Failed;
+            tunnel.RuntimeMessage = "远端隧道当前已在其他设备在线运行";
+            await db.SaveChangesAsync();
+        }
+
+        var window = new MainWindow(runtime.Workspace,
+            runtime.Host.Services.GetRequiredService<DesktopOAuthFlow>(), runtime.Directory, () => Task.CompletedTask)
+        { TrayAvailable = true };
+        try
+        {
+            window.Show();
+            await window.InitializeAsync();
+            await NavigateAndWaitAsync(window, "隧道");
+            var stopAutoBtn = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.IsEffectivelyVisible && b.Content?.ToString() == "停止自启");
+            stopAutoBtn.Command!.Execute(stopAutoBtn.CommandParameter);
+            await Task.Delay(50);
+            Assert.Equal(1, runtime.Supervisor.Stops);
+        }
+        finally { window.AllowClose = true; window.StopRefreshing(); window.Close(); }
     }
 }

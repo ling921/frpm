@@ -62,6 +62,18 @@ public interface ITunnelService
     Task KickAsync([Path] Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 设置指定隧道在本机的隐藏状态（仅影响本机视图与自启，不影响远端）。
+    /// </summary>
+    [Post("{id}/hidden")]
+    Task SetHiddenAsync([Path] Guid id, [Body] SetTunnelHiddenRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 设置指定隧道在本机的置顶状态（仅影响本机排序）。
+    /// </summary>
+    [Post("{id}/pinned")]
+    Task SetPinnedAsync([Path] Guid id, [Body] SetTunnelPinnedRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 从 FRPM 所在机器测试隧道的本地服务端点。
     /// </summary>
     [Post("test-local-endpoint")]
