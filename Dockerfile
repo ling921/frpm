@@ -1,5 +1,5 @@
 FROM node:22-alpine AS web-build
-ARG APP_VERSION=2.0.4
+ARG APP_VERSION=2.0.5
 ARG GIT_COMMIT=local
 ENV APP_VERSION=${APP_VERSION}
 ENV GIT_COMMIT=${GIT_COMMIT}
@@ -28,7 +28,8 @@ USER app
 COPY --from=build --chown=app:app /app/publish .
 ENV ASPNETCORE_URLS=http://+:18180 \
     ConnectionStrings__DefaultConnection="Data Source=/data/frpm.db" \
-    Frpm__Storage__DataDirectory=/data
+    Frpm__Storage__DataDirectory=/data \
+    Frpm__MeFrp__DnsServer=auto
 EXPOSE 18180
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD curl --fail http://127.0.0.1:18180/health || exit 1
