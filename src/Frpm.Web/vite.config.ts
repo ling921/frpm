@@ -8,7 +8,7 @@ import { execSync } from 'node:child_process';
 function readAppVersion(): string {
   if (process.env.APP_VERSION) return process.env.APP_VERSION;
   try {
-    const propsPath = path.resolve(__dirname, '../../Directory.Build.props');
+    const propsPath = path.resolve(import.meta.dirname, '../../Directory.Build.props');
     if (fs.existsSync(propsPath)) {
       const xml = fs.readFileSync(propsPath, 'utf-8');
       const match = xml.match(/<Version>([^<]+)<\/Version>/);
@@ -41,11 +41,11 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
-    outDir: path.resolve(__dirname, '../Frpm/wwwroot'),
+    outDir: path.resolve(import.meta.dirname, '../Frpm/wwwroot'),
     emptyOutDir: true,
     sourcemap: false,
   },

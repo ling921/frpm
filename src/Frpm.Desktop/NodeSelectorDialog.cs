@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Frpm.Abstractions.Models;
+using Frpm.Desktop.Filters;
 
 namespace Frpm.Desktop;
 
@@ -68,7 +69,7 @@ internal sealed class NodeSelectorDialog : Window
         // 2. Filters Row
         _searchBox = new TextBox
         {
-            Watermark = "搜索节点名称、地区、描述或地址...",
+            PlaceholderText = "搜索节点名称、地区、描述或地址...",
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
@@ -307,9 +308,18 @@ internal sealed class NodeSelectorDialog : Window
 
     private void RefreshList()
     {
-        var query = _allNodes.AsEnumerable();
-
         var selectedProto = (_protocolBox.SelectedItem as string)?.Trim() ?? string.Empty;
+        var search = _searchBox.Text?.Trim();
+        var hasSearch = !string.IsNullOrWhiteSpace(search);
+        var filter = new ProviderNodeFilter
+        {
+            IsOnline = _onlyOnlineBox.IsChecked == true ? true : null,
+            OnlyLowLoad = _onlyLowLoadBox.IsChecked == true,
+            Keyword = search
+        };
+
+        var query = _allNodes.Where(filter.IsMatch);
+
         if (!string.IsNullOrWhiteSpace(selectedProto))
         {
             query = query.Where(n =>
@@ -317,28 +327,6 @@ internal sealed class NodeSelectorDialog : Window
                 var protos = ParseProtocols(n.AllowedTypes);
                 return protos.Count == 0 || protos.Any(t => string.Equals(t, selectedProto, StringComparison.OrdinalIgnoreCase));
             });
-        }
-
-        if (_onlyOnlineBox.IsChecked == true)
-        {
-            query = query.Where(n => n.IsOnline);
-        }
-
-        if (_onlyLowLoadBox.IsChecked == true)
-        {
-            query = query.Where(n => n.LoadPercent is null || n.LoadPercent <= 50);
-        }
-
-        var search = _searchBox.Text?.Trim();
-        var hasSearch = !string.IsNullOrWhiteSpace(search);
-        if (hasSearch)
-        {
-            query = query.Where(n =>
-                (n.Name?.Contains(search!, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (n.Description?.Contains(search!, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (n.Address?.Contains(search!, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (n.Region?.Contains(search!, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (n.AllowedTypes?.Contains(search!, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
         var filtered = query.OrderBy(n => NodeRegionClassifier.GetDisplayOrder(n.RegionGroup))

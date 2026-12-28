@@ -8,9 +8,11 @@ using Frpm.Data;
 using Frpm.Domain.Entities;
 using Frpm.Domain.Enums;
 using Frpm.Infrastructure.Concurrency;
+using Frpm.Infrastructure.Filters;
 using Frpm.Infrastructure.Providers;
 using Frpm.Infrastructure.Runtime;
 using Frpm.Infrastructure.Security;
+using Ling.Filter;
 using Mapster;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
@@ -151,10 +153,11 @@ public sealed class TunnelService(
     public async Task<IReadOnlyList<TunnelModel>> GetListAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var tunnels = await db.Tunnels.AsNoTracking().Include(x => x.ProviderAccount).Where(x => x.DeletedAt == null)
-            .OrderByDescending(x => x.IsPinned)
-            .ThenBy(x => x.ProviderAccount.DisplayName)
-            .ThenBy(x => x.Name)
+        var filter = new TunnelQueryFilter { IsDeleted = false };
+        var tunnels = await db.Tunnels
+            .AsNoTracking()
+            .Include(x => x.ProviderAccount)
+            .ApplyQuery(filter)
             .ToListAsync(cancellationToken);
         return tunnels.Select(tunnel =>
         {
@@ -397,9 +400,12 @@ public sealed class TunnelService(
     public async Task<IReadOnlyList<TunnelRunModel>> GetRunsAsync(Guid? tunnelId = null, CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.TunnelRuns.AsNoTracking().Include(x => x.Tunnel).Include(x => x.CliPackage).AsQueryable();
-        if (tunnelId is not null) query = query.Where(x => x.TunnelId == tunnelId);
-        return await query.OrderByDescending(x => x.StartedAt).Take(200)
+        var filter = new TunnelRunQueryFilter { TunnelId = tunnelId, Page = 1, PageSize = 200 };
+        return await db.TunnelRuns
+            .AsNoTracking()
+            .Include(x => x.Tunnel)
+            .Include(x => x.CliPackage)
+            .ApplyQuery(filter)
             .ProjectToType<TunnelRunModel>()
             .ToListAsync(cancellationToken);
     }

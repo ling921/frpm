@@ -8,7 +8,6 @@
         Width="1280" Height="840" MinWidth="980" MinHeight="640"
         CanResize="True" CanMinimize="True" CanMaximize="True"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="-1"
         FontFamily="Inter, Segoe UI Variable, Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif"
         WindowStartupLocation="CenterScreen"
@@ -204,7 +203,7 @@
               <Border Grid.Row="0" BorderBrush="{DynamicResource FrpmBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                   <TextBox x:Name="PaletteInput" Text="{Binding PaletteQuery}"
-                           Watermark="搜索隧道、页面或快捷命令..." BorderThickness="0" Background="Transparent" />
+                           PlaceholderText="搜索隧道、页面或快捷命令..." BorderThickness="0" Background="Transparent" />
                   <Button Grid.Column="1" Content="ESC" Classes="ghost" Command="{Binding ClosePaletteCommand}" />
                 </Grid>
               </Border>

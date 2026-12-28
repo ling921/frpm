@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
@@ -348,12 +349,12 @@ internal sealed partial class MainWindow : Window
             SelectedIndex = editing is null ? 0 : providers.ToList().FindIndex(p => p.Type == editing.ProviderType),
             IsEnabled = editing is null
         };
-        var nameBox = new TextBox { Text = editing?.DisplayName ?? "", Watermark = "例如：主账号" };
+        var nameBox = new TextBox { Text = editing?.DisplayName ?? "", PlaceholderText = "例如：主账号" };
         var urlBox = new TextBox { Text = editing?.ApiBaseUrl ?? providers[0].DefaultApiBaseUrl };
-        var tokenBox = new TextBox { PasswordChar = '•', Watermark = editing is null ? "输入 API Access Token" : "留空表示保持原有令牌不变" };
+        var tokenBox = new TextBox { PasswordChar = '•', PlaceholderText = editing is null ? "输入 API Access Token" : "留空表示保持原有令牌不变" };
         tokenBox.Classes.Add("revealPasswordButton");
-        var clientIdBox = new TextBox { Text = editing?.ClientId ?? "", Watermark = "LoliaFrp OAuth Client ID（可选）" };
-        var clientSecretBox = new TextBox { PasswordChar = '•', Watermark = editing?.HasClientSecret == true ? "已保存（留空不变）" : "OAuth Client Secret（可选）" };
+        var clientIdBox = new TextBox { Text = editing?.ClientId ?? "", PlaceholderText = "LoliaFrp OAuth Client ID（可选）" };
+        var clientSecretBox = new TextBox { PasswordChar = '•', PlaceholderText = editing?.HasClientSecret == true ? "已保存（留空不变）" : "OAuth Client Secret（可选）" };
         clientSecretBox.Classes.Add("revealPasswordButton");
         var enabledCheck = new CheckBox { Content = "启用此账号并参与后台自动同步", IsChecked = editing?.Enabled ?? true };
 
@@ -433,17 +434,17 @@ internal sealed partial class MainWindow : Window
             SelectedIndex = editing is null ? 0 : Math.Max(0, accounts.ToList().FindIndex(a => a.Id == editing.ProviderAccountId)),
             IsEnabled = editing is null
         };
-        var nameBox = new TextBox { Text = editing?.Name ?? "", Watermark = "例如：Home-SSH" };
+        var nameBox = new TextBox { Text = editing?.Name ?? "", PlaceholderText = "例如：Home-SSH" };
         var typeBox = new ComboBox { ItemsSource = new[] { "tcp", "udp", "http", "https" }, SelectedItem = editing?.Type ?? "tcp" };
         var selectedNodeId = editing?.NodeId;
-        var nodeDisplay = new TextBox { Text = editing?.NodeName ?? editing?.NodeId ?? "", IsReadOnly = true, Watermark = "点击右侧选择节点" };
+        var nodeDisplay = new TextBox { Text = editing?.NodeName ?? editing?.NodeId ?? "", IsReadOnly = true, PlaceholderText = "点击右侧选择节点" };
         var pickNodeBtn = new Button { Content = "选择节点", IsEnabled = editing is null };
         pickNodeBtn.Classes.Add("secondary");
         var localAddrBox = new TextBox { Text = editing?.LocalAddress ?? "127.0.0.1" };
-        var localPortBox = new TextBox { Text = editing?.LocalPort?.ToString() ?? "", Watermark = "1–65535" };
-        var remotePortBox = new TextBox { Text = "", Watermark = "留空自动分配" };
-        var domainBox = new TextBox { Text = editing?.ProviderDomain ?? "", Watermark = "HTTP/HTTPS 绑定域名" };
-        var remarkBox = new TextBox { Text = editing?.Remark ?? "", Watermark = "可选备注" };
+        var localPortBox = new TextBox { Text = editing?.LocalPort?.ToString() ?? "", PlaceholderText = "1–65535" };
+        var remotePortBox = new TextBox { Text = "", PlaceholderText = "留空自动分配" };
+        var domainBox = new TextBox { Text = editing?.ProviderDomain ?? "", PlaceholderText = "HTTP/HTTPS 绑定域名" };
+        var remarkBox = new TextBox { Text = editing?.Remark ?? "", PlaceholderText = "可选备注" };
         var probeStatus = new TextBlock { FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var probeBtn = new Button { Content = "测试本地连通性", HorizontalAlignment = HorizontalAlignment.Left };
         probeBtn.Classes.Add("secondary");
@@ -528,9 +529,9 @@ internal sealed partial class MainWindow : Window
     {
         var providers = BuiltInProviderCatalog.All;
         var typeBox = new ComboBox { ItemsSource = providers.Select(p => p.DisplayName).ToList(), SelectedIndex = 0 };
-        var versionBox = new TextBox { Watermark = "例如：0.51.0" };
-        var urlBox = new TextBox { Watermark = "https://.../frpc.zip 或 .tar.gz" };
-        var shaBox = new TextBox { Watermark = "可选 64 位 SHA-256" };
+        var versionBox = new TextBox { PlaceholderText = "例如：0.51.0" };
+        var urlBox = new TextBox { PlaceholderText = "https://.../frpc.zip 或 .tar.gz" };
+        var shaBox = new TextBox { PlaceholderText = "可选 64 位 SHA-256" };
         var activateCheck = new CheckBox { Content = "安装完成后立即激活", IsChecked = true };
         var replaceCheck = new CheckBox { Content = "若同版本已存在则覆盖替换", IsChecked = false };
 
