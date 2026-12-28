@@ -35,6 +35,8 @@ public sealed class FrpmWorkspace(IServiceScopeFactory scopes) : IFrpmWorkspace
     public Task StartTunnelAsync(Guid id, CancellationToken ct = default) => UseAsync<ITunnelService>(s => s.StartAsync(id, ct));
     public Task StopTunnelAsync(Guid id, CancellationToken ct = default) => UseAsync<ITunnelService>(s => s.StopAsync(id, ct));
     public Task KickTunnelAsync(Guid id, CancellationToken ct = default) => UseAsync<ITunnelService>(s => s.KickAsync(id, ct));
+    public Task SetTunnelHiddenAsync(Guid id, bool isHidden, CancellationToken ct = default) => UseAsync<ITunnelService>(s => s.SetHiddenAsync(id, new(isHidden), ct));
+    public Task SetTunnelPinnedAsync(Guid id, bool isPinned, CancellationToken ct = default) => UseAsync<ITunnelService>(s => s.SetPinnedAsync(id, new(isPinned), ct));
     public Task<LocalEndpointTestResult> TestEndpointAsync(LocalEndpointTestRequest request, CancellationToken ct = default) => UseAsync<ITunnelService, LocalEndpointTestResult>(s => s.TestLocalEndpointAsync(request, ct));
     public Task<IReadOnlyList<TunnelRunModel>> GetRunsAsync(Guid? tunnelId = null, CancellationToken ct = default) => UseAsync<ITunnelService, IReadOnlyList<TunnelRunModel>>(s => s.GetRunsAsync(tunnelId, ct));
     public Task<LogTailModel> TailLogAsync(Guid id, long cursor = 0, CancellationToken ct = default) => UseAsync<ILogService, LogTailModel>(s => s.TailAsync(id, cursor, 300, ct));
@@ -65,10 +67,17 @@ public sealed class FrpmWorkspace(IServiceScopeFactory scopes) : IFrpmWorkspace
         {
             try
             {
-                if (running && tunnel.RuntimeState is not (TunnelRuntimeState.Running or TunnelRuntimeState.Starting))
-                    await StartTunnelAsync(tunnel.Id, ct);
-                else if (!running && tunnel.RuntimeState is not (TunnelRuntimeState.Stopped or TunnelRuntimeState.Stopping))
-                    await StopTunnelAsync(tunnel.Id, ct);
+                if (running)
+                {
+                    if (!tunnel.IsHidden && tunnel.RuntimeState is not (TunnelRuntimeState.Running or TunnelRuntimeState.Starting))
+                        await StartTunnelAsync(tunnel.Id, ct);
+                }
+                else
+                {
+                    if (tunnel.RuntimeState is not (TunnelRuntimeState.Stopped or TunnelRuntimeState.Stopping)
+                        || tunnel.DesiredState == TunnelDesiredState.Running)
+                        await StopTunnelAsync(tunnel.Id, ct);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -76,6 +85,25 @@ public sealed class FrpmWorkspace(IServiceScopeFactory scopes) : IFrpmWorkspace
             }
         }
         if (errors.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+    }
+
+    public async Task<BatchOperationResult> SetTunnelsHiddenAsync(IReadOnlyCollection<Guid> tunnelIds, bool isHidden, CancellationToken ct = default)
+    {
+        var successes = 0;
+        var errors = new List<string>();
+        await Task.WhenAll(tunnelIds.Select(async id =>
+        {
+            try
+            {
+                await SetTunnelHiddenAsync(id, isHidden, ct);
+                Interlocked.Increment(ref successes);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lock (errors) errors.Add(ex.Message);
+            }
+        }));
+        return new BatchOperationResult(successes, errors);
     }
 
     public async Task<BatchOperationResult> StartTunnelsAsync(IReadOnlyCollection<Guid> tunnelIds, CancellationToken ct = default)

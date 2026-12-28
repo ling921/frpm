@@ -72,11 +72,11 @@ public sealed class TunnelProcessSupervisor(
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var tunnel = await db.Tunnels.Include(x => x.ProviderAccount).SingleOrDefaultAsync(x => x.Id == tunnelId, cancellationToken);
-        if (tunnel is null || tunnel.DesiredState != TunnelDesiredState.Running || tunnel.DeletedAt is not null) return;
+        if (tunnel is null || tunnel.DesiredState != TunnelDesiredState.Running || tunnel.DeletedAt is not null || tunnel.IsHidden) return;
         if (!tunnel.ProviderAccount.Enabled || tunnel.RemoteState is TunnelRemoteState.RemoteMissing or TunnelRemoteState.Deleted) return;
 
         var provider = providerFactory.Get(tunnel.ProviderAccount.ProviderType);
-        if (circuit.RequiresRemoteKick || provider.Capabilities.SupportsKick)
+        if (!IsOnlineConflictMessage(tunnel.RuntimeMessage) && (circuit.RequiresRemoteKick || provider.Capabilities.SupportsKick))
         {
             try
             {
@@ -113,6 +113,7 @@ public sealed class TunnelProcessSupervisor(
                 .Where(x => x.DesiredState == TunnelDesiredState.Running
                     && x.RuntimeState == TunnelRuntimeState.Failed
                     && x.DeletedAt == null
+                    && !x.IsHidden
                     && x.ProviderAccount.Enabled
                     && x.RemoteState != TunnelRemoteState.RemoteMissing
                     && x.RemoteState != TunnelRemoteState.Deleted)
@@ -294,7 +295,10 @@ public sealed class TunnelProcessSupervisor(
         }
         await db.SaveChangesAsync(cancellationToken);
 
-        var ids = await db.Tunnels.Where(x => x.DesiredState == TunnelDesiredState.Running && x.DeletedAt == null).Select(x => x.Id).ToListAsync(cancellationToken);
+        var ids = await db.Tunnels
+            .Where(x => x.DesiredState == TunnelDesiredState.Running && x.DeletedAt == null && !x.IsHidden)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
         foreach (var id in ids)
         {
             try { await StartAsync(id, cancellationToken); }
@@ -405,12 +409,26 @@ public sealed class TunnelProcessSupervisor(
 
             circuit.ConsecutiveFailures++;
             circuit.LastFailureTime = DateTimeOffset.UtcNow;
+
             if (managed.IsOnlineConflict)
             {
-                circuit.RequiresRemoteKick = true;
+                circuit.IsTripped = true;
+                circuit.RequiresRemoteKick = false;
+                circuit.TripReason = "远端隧道当前已在其他设备在线运行，已停止自动重试与自动下线以免冲突；如确认需在本机接管，请手动点击「强制下线」后启动，或点击「停止自启」取消本机启动。";
+                if (run is not null)
+                {
+                    run.EndedAt = DateTimeOffset.UtcNow;
+                    run.ExitCode = exitCode;
+                    run.StopRequested = false;
+                    run.Summary = circuit.TripReason;
+                }
+                if (tunnel is not null)
+                {
+                    tunnel.RuntimeState = TunnelRuntimeState.Failed;
+                    tunnel.RuntimeMessage = circuit.TripReason;
+                }
             }
-
-            if (circuit.ConsecutiveFailures >= 5)
+            else if (circuit.ConsecutiveFailures >= 5)
             {
                 circuit.IsTripped = true;
                 circuit.TripReason = $"连续失败 5 次（{managed.LastErrorLine ?? "CLI 异常退出"}），已触发熔断保护暂停自动重试。";
@@ -486,6 +504,13 @@ public sealed class TunnelProcessSupervisor(
             await writer.WriteAsync($"{DateTimeOffset.Now:O} [{stream}] {line}");
         }
     }
+
+    private static bool IsOnlineConflictMessage(string? message) =>
+        !string.IsNullOrWhiteSpace(message) && (
+            message.Contains("当前在线", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("其他设备在线", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("残留会话", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("already online", StringComparison.OrdinalIgnoreCase));
 
     private static void InspectLine(ManagedProcess managed, string line)
     {

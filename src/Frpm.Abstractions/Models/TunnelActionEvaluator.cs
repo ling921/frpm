@@ -49,9 +49,10 @@ public static class TunnelActionEvaluator
 
     public static bool CanStop(TunnelModel tunnel, out string? reason)
     {
-        if (tunnel.RuntimeState is not (TunnelRuntimeState.Running or TunnelRuntimeState.Starting))
+        if (tunnel.RuntimeState is not (TunnelRuntimeState.Running or TunnelRuntimeState.Starting)
+            && tunnel.DesiredState != TunnelDesiredState.Running)
         {
-            reason = "隧道未在运行。";
+            reason = "隧道未在运行且未开启自启。";
             return false;
         }
 

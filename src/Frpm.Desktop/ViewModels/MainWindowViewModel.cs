@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Frpm.Abstractions.Models;
@@ -14,6 +15,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly IFrpmWorkspace _workspace;
     private readonly Action<UserPreferencesModel> _applyTheme;
+    private CancellationTokenSource? _toastCts;
 
     [ObservableProperty] private string _activePageKey = "overview";
     [ObservableProperty] private string _pageTitle = "概览";
@@ -23,6 +25,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _hasStatusMessage;
     [ObservableProperty] private bool _isErrorStatus;
     [ObservableProperty] private bool _isSidebarCollapsed;
+    [ObservableProperty] private string _versionTag = ResolveAssemblyVersionTag();
+    [ObservableProperty] private bool _isDarkMode;
+    private UserPreferencesModel? _currentPreferences;
+
+    public string ThemeToggleLabel => IsDarkMode ? "切换浅色" : "切换深色";
 
     // Command Palette (Ctrl+K)
     [ObservableProperty] private bool _isPaletteOpen;
@@ -63,7 +70,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Providers = new ProvidersViewModel(workspace, RunActionAsync, openProviderEditor, confirm);
         CliPackages = new CliPackagesViewModel(workspace, RunActionAsync, openCliInstallDialog, confirm);
         Runs = new RunsViewModel(workspace, RunActionAsync, copyText, exportLog, confirm);
-        Settings = new SettingsViewModel(workspace, dataDirectory, RunActionAsync, applyTheme);
+        Settings = new SettingsViewModel(workspace, dataDirectory, RunActionAsync, copyText, prefs =>
+        {
+            _currentPreferences = prefs;
+            IsDarkMode = string.Equals(prefs.ThemeMode, "dark", StringComparison.OrdinalIgnoreCase);
+            OnPropertyChanged(nameof(ThemeToggleLabel));
+            applyTheme(prefs);
+        });
 
         _currentPage = Overview;
     }
@@ -85,13 +98,71 @@ public sealed partial class MainWindowViewModel : ObservableObject
         try
         {
             var prefs = await _workspace.GetPreferencesAsync();
+            _currentPreferences = prefs;
+            IsDarkMode = string.Equals(prefs.ThemeMode, "dark", StringComparison.OrdinalIgnoreCase);
+            OnPropertyChanged(nameof(ThemeToggleLabel));
             _applyTheme(prefs);
         }
         catch
         {
             // ignore theme init errors
         }
+        try
+        {
+            var settings = await _workspace.GetSettingsAsync();
+            if (!string.IsNullOrWhiteSpace(settings.ApplicationVersion))
+            {
+                VersionTag = FormatShortVersionTag(settings.ApplicationVersion);
+            }
+        }
+        catch
+        {
+            // keep assembly version fallback
+        }
         await RefreshCurrentPageAsync();
+    }
+
+    private static string ResolveAssemblyVersionTag()
+    {
+        var ver = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)
+            ?? "2.0.3";
+        return FormatShortVersionTag(ver);
+    }
+
+    private static string FormatShortVersionTag(string rawVersion)
+    {
+        var v = rawVersion.Trim();
+        var plus = v.IndexOf('+');
+        if (plus > 0) v = v[..plus];
+        var space = v.IndexOf(' ');
+        if (space > 0) v = v[..space];
+        return v.StartsWith('v') ? v : $"v{v}";
+    }
+
+    [RelayCommand]
+    private async Task ToggleQuickThemeAsync()
+    {
+        var nextMode = IsDarkMode ? "light" : "dark";
+        var current = _currentPreferences ?? new UserPreferencesModel("auto", "#4f46e5", "#52606d", "#6366f1", "#a1a1aa");
+        try
+        {
+            var saved = await _workspace.SavePreferencesAsync(new SaveUserPreferencesRequest(
+                nextMode,
+                current.ThemeLightPrimaryColor,
+                current.ThemeLightSecondaryColor,
+                current.ThemeDarkPrimaryColor,
+                current.ThemeDarkSecondaryColor));
+            _currentPreferences = saved;
+            IsDarkMode = nextMode == "dark";
+            OnPropertyChanged(nameof(ThemeToggleLabel));
+            _applyTheme(saved);
+            if (ActivePageKey == "settings") await Settings.RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            ReportError(ex);
+        }
     }
 
     public void Navigate(string key, object? parameter = null)
@@ -141,9 +212,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var q = PaletteQuery.Trim();
         PaletteItems.Clear();
 
-        foreach (var t in _cachedTunnels.Where(x => string.IsNullOrEmpty(q)
+        foreach (var t in _cachedTunnels.Where(x => !x.IsHidden && (string.IsNullOrEmpty(q)
             || x.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || (x.RemoteAddress?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)).Take(5))
+            || (x.RemoteAddress?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))).Take(5))
         {
             var running = t.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting;
             var addr = FormatHelpers.PublicAddress(t);
@@ -226,9 +297,36 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public void ShowStatus(string message, bool isError)
     {
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+        _toastCts = null;
+
         StatusMessage = message;
         IsErrorStatus = isError;
         HasStatusMessage = !string.IsNullOrWhiteSpace(message);
+
+        if (HasStatusMessage && !isError)
+        {
+            var cts = new CancellationTokenSource();
+            _toastCts = cts;
+            _ = AutoDismissToastAsync(cts.Token);
+        }
+    }
+
+    private async Task AutoDismissToastAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(3500, ct);
+            if (!ct.IsCancellationRequested)
+            {
+                HasStatusMessage = false;
+                StatusMessage = "";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     public void ReportError(Exception ex) => ShowStatus($"操作失败：{ex.Message}", isError: true);

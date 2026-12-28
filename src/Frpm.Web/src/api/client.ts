@@ -112,6 +112,16 @@ export const api = {
     start: (id: string) => request<void>(`/api/tunnels/${id}/start`, { method: 'POST' }),
     stop: (id: string) => request<void>(`/api/tunnels/${id}/stop`, { method: 'POST' }),
     kick: (id: string) => request<void>(`/api/tunnels/${id}/kick`, { method: 'POST' }),
+    setHidden: (id: string, isHidden: boolean) =>
+      request<void>(`/api/tunnels/${id}/hidden`, {
+        method: 'POST',
+        body: JSON.stringify({ isHidden }),
+      }),
+    setPinned: (id: string, isPinned: boolean) =>
+      request<void>(`/api/tunnels/${id}/pinned`, {
+        method: 'POST',
+        body: JSON.stringify({ isPinned }),
+      }),
     testLocalEndpoint: (data: LocalEndpointTestRequest) =>
       request<LocalEndpointTestResult>('/api/tunnels/test-local-endpoint', {
         method: 'POST',
@@ -138,6 +148,11 @@ export const api = {
       request<BatchOperationResult>('/api/tunnels/batch/delete', {
         method: 'POST',
         body: JSON.stringify({ tunnelIds }),
+      }),
+    batchHidden: (tunnelIds: string[], isHidden: boolean) =>
+      request<BatchOperationResult>('/api/tunnels/batch/hidden', {
+        method: 'POST',
+        body: JSON.stringify({ tunnelIds, isHidden }),
       }),
     setAllRunning: (running: boolean) =>
       request<void>('/api/tunnels/batch/all', {

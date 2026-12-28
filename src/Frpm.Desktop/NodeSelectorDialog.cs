@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -44,27 +46,29 @@ internal sealed class NodeSelectorDialog : Window
         }
 
         Title = title;
-        Width = 780;
-        Height = 660;
-        MinWidth = 560;
-        MinHeight = 420;
+        Width = 820;
+        Height = 680;
+        MinWidth = 600;
+        MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Icon = DesktopShell.Icon();
+        this[!BackgroundProperty] = this.GetResourceObservable("FrpmCanvasBrush").ToBinding();
 
-        // 1. Title / Header
-        var titleStack = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 12) };
-        titleStack.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.SemiBold });
+        // 1. Header
+        var titleBlock = new TextBlock { Text = title, Classes = { "pageTitle" } };
         var headerSubtitle = new TextBlock
         {
             Text = $"共有 {_allNodes.Count} 个可用节点{(SelectedNode is not null ? $" · 当前已选: {SelectedNode.Name}" : "")}",
-            Classes = { "hint" }
+            Classes = { "pageSubtitle" }
         };
+        var titleStack = new StackPanel { Spacing = 3 };
+        titleStack.Children.Add(titleBlock);
         titleStack.Children.Add(headerSubtitle);
 
-        // 2. Filters Row: Search input and Protocol type input aligned at bottom
+        // 2. Filters Row
         _searchBox = new TextBox
         {
-            Watermark = "搜索节点名称、描述、地址...",
+            Watermark = "搜索节点名称、地区、描述或地址...",
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
@@ -89,13 +93,11 @@ internal sealed class NodeSelectorDialog : Window
         var filterGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,160"),
-            Margin = new Thickness(0, 0, 0, 10),
+            ColumnSpacing = 12,
             VerticalAlignment = VerticalAlignment.Bottom
         };
         var searchField = FormDialog.Field("搜索节点", _searchBox);
-        var protocolField = FormDialog.Field("协议类型", _protocolBox);
-        protocolField.Margin = new Thickness(12, 0, 0, 0);
-
+        var protocolField = FormDialog.Field("协议筛选", _protocolBox);
         Grid.SetColumn(searchField, 0);
         Grid.SetColumn(protocolField, 1);
         filterGrid.Children.Add(searchField);
@@ -103,17 +105,18 @@ internal sealed class NodeSelectorDialog : Window
 
         // 3. Quick filters row
         _onlyOnlineBox = new CheckBox { Content = "仅看在线", Cursor = new Cursor(StandardCursorType.Hand) };
-        _onlyLowLoadBox = new CheckBox { Content = "仅看低负载 (≤50%)", Margin = new Thickness(12, 0, 0, 0), Cursor = new Cursor(StandardCursorType.Hand) };
+        _onlyLowLoadBox = new CheckBox { Content = "仅看低负载 (≤50%)", Margin = new Thickness(14, 0, 0, 0), Cursor = new Cursor(StandardCursorType.Hand) };
         _toggleAllButton = new Button
         {
             Content = "全部折叠",
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Margin = new Thickness(12, 0, 0, 0)
+            Classes = { "ghost" },
+            Margin = new Thickness(12, 0, 0, 0),
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         _matchCountText = new TextBlock
         {
             Text = $"匹配 {_allNodes.Count} / {_allNodes.Count} 个节点",
-            Classes = { "hint" },
+            Classes = { "muted" },
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right
         };
@@ -121,7 +124,6 @@ internal sealed class NodeSelectorDialog : Window
         var quickBar = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto"),
-            Margin = new Thickness(0, 0, 0, 12),
             VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(_onlyOnlineBox, 0);
@@ -133,85 +135,113 @@ internal sealed class NodeSelectorDialog : Window
         quickBar.Children.Add(_toggleAllButton);
         quickBar.Children.Add(_matchCountText);
 
+        var topHeaderPanel = new Border
+        {
+            Padding = new Thickness(22, 18, 22, 14),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = new StackPanel
+            {
+                Spacing = 12,
+                Children = { titleStack, filterGrid, quickBar }
+            }
+        };
+        topHeaderPanel[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmSurfaceBrush").ToBinding();
+        topHeaderPanel[!Border.BorderBrushProperty] = this.GetResourceObservable("FrpmBorderBrush").ToBinding();
+
         // 4. Scrollable Groups Container
-        _groupsContainer = new StackPanel { Spacing = 6 };
+        _groupsContainer = new StackPanel { Spacing = 10 };
         var scrollViewer = new ScrollViewer
         {
-            Content = _groupsContainer,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            Content = new Border
+            {
+                Padding = new Thickness(20, 16, 18, 16),
+                Child = _groupsContainer
+            },
+            AllowAutoHide = false,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
 
-        // 5. Dialog Actions footer: [Selected info] ... [确认] [关闭]
+        // 5. Dialog Actions footer
         _selectedSummaryText = new TextBlock
         {
-            Classes = { "hint" },
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        UpdateSelectedSummary();
-
-        _confirmButton = new Button
-        {
-            Content = "确认",
-            Cursor = new Cursor(StandardCursorType.Hand),
-            IsEnabled = SelectedNode is not null
-        };
-        _confirmButton.Classes.Add("accent");
-        _confirmButton.Click += (_, _) =>
-        {
-            if (SelectedNode is not null)
-            {
-                Close(true);
-            }
+            Classes = { "muted" },
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
 
         _closeButton = new Button
         {
-            Content = "关闭",
-            Margin = new Thickness(8, 0, 0, 0),
+            Content = "取消",
+            Classes = { "secondary" },
             Cursor = new Cursor(StandardCursorType.Hand),
             IsCancel = true
         };
-        _closeButton.Click += (_, _) => Close(false);
+        _closeButton.Click += (_, _) => Close(null);
 
-        var actionButtons = new StackPanel
+        _confirmButton = new Button
         {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { _confirmButton, _closeButton }
+            Content = "确认选择",
+            Classes = { "primary" },
+            Cursor = new Cursor(StandardCursorType.Hand),
+            IsEnabled = SelectedNode is not null
+        };
+        _confirmButton.Click += (_, _) =>
+        {
+            if (SelectedNode is not null)
+            {
+                Close(SelectedNode);
+            }
         };
 
         if (!_isSelectionMode)
         {
             _confirmButton.IsVisible = false;
+            _closeButton.Content = "关闭";
         }
+
+        // Now that both _selectedSummaryText and _confirmButton are initialized, update state safely.
+        UpdateSelectedSummary();
+
+        var actionButtons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8,
+            Children = { _closeButton, _confirmButton }
+        };
 
         var footerGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Margin = new Thickness(0, 14, 0, 0)
+            ColumnSpacing = 12
         };
         Grid.SetColumn(_selectedSummaryText, 0);
         Grid.SetColumn(actionButtons, 1);
         footerGrid.Children.Add(_selectedSummaryText);
         footerGrid.Children.Add(actionButtons);
 
+        var footerBar = new Border
+        {
+            Padding = new Thickness(22, 14),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = footerGrid
+        };
+        footerBar[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmSurfaceBrush").ToBinding();
+        footerBar[!Border.BorderBrushProperty] = this.GetResourceObservable("FrpmBorderBrush").ToBinding();
+
         // Assemble main layout
         var mainLayout = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"),
-            Margin = new Thickness(20)
+            RowDefinitions = new RowDefinitions("Auto,*,Auto")
         };
-        Grid.SetRow(titleStack, 0);
-        Grid.SetRow(filterGrid, 1);
-        Grid.SetRow(quickBar, 2);
-        Grid.SetRow(scrollViewer, 3);
-        Grid.SetRow(footerGrid, 4);
+        Grid.SetRow(topHeaderPanel, 0);
+        Grid.SetRow(scrollViewer, 1);
+        Grid.SetRow(footerBar, 2);
 
-        mainLayout.Children.Add(titleStack);
-        mainLayout.Children.Add(filterGrid);
-        mainLayout.Children.Add(quickBar);
+        mainLayout.Children.Add(topHeaderPanel);
         mainLayout.Children.Add(scrollViewer);
-        mainLayout.Children.Add(footerGrid);
+        mainLayout.Children.Add(footerBar);
 
         Content = mainLayout;
 
@@ -230,14 +260,9 @@ internal sealed class NodeSelectorDialog : Window
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var node in nodes)
         {
-            if (!string.IsNullOrWhiteSpace(node.AllowedTypes))
+            foreach (var proto in ParseProtocols(node.AllowedTypes))
             {
-                var parts = node.AllowedTypes.Split(new[] { ',', '/', ' ', '|', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var part in parts)
-                {
-                    var trimmed = part.Trim().ToLowerInvariant();
-                    if (!string.IsNullOrWhiteSpace(trimmed)) set.Add(trimmed);
-                }
+                set.Add(proto);
             }
         }
 
@@ -254,6 +279,17 @@ internal sealed class NodeSelectorDialog : Window
         return result;
     }
 
+    private static IReadOnlyList<string> ParseProtocols(string? allowedTypes)
+    {
+        if (string.IsNullOrWhiteSpace(allowedTypes)) return Array.Empty<string>();
+        return allowedTypes
+            .Split(new[] { ',', '/', ' ', '|', ';' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Trim().ToLowerInvariant())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     private void UpdateSelectedSummary()
     {
         if (SelectedNode is not null)
@@ -264,7 +300,7 @@ internal sealed class NodeSelectorDialog : Window
         }
         else
         {
-            _selectedSummaryText.Text = _isSelectionMode ? "点击卡片选中节点" : string.Empty;
+            _selectedSummaryText.Text = _isSelectionMode ? "点击卡片选中节点（双击可直接确认）" : string.Empty;
             _confirmButton.IsEnabled = false;
         }
     }
@@ -273,14 +309,14 @@ internal sealed class NodeSelectorDialog : Window
     {
         var query = _allNodes.AsEnumerable();
 
-        var selectedProto = _protocolBox.SelectedItem as string;
+        var selectedProto = (_protocolBox.SelectedItem as string)?.Trim() ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(selectedProto))
         {
-            var p = selectedProto.Trim();
             query = query.Where(n =>
-                string.IsNullOrWhiteSpace(n.AllowedTypes) ||
-                n.AllowedTypes.Split(new[] { ',', '/', ' ', '|', ';' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Any(t => string.Equals(t.Trim(), p, StringComparison.OrdinalIgnoreCase)));
+            {
+                var protos = ParseProtocols(n.AllowedTypes);
+                return protos.Count == 0 || protos.Any(t => string.Equals(t, selectedProto, StringComparison.OrdinalIgnoreCase));
+            });
         }
 
         if (_onlyOnlineBox.IsChecked == true)
@@ -319,8 +355,8 @@ internal sealed class NodeSelectorDialog : Window
             _groupsContainer.Children.Add(new TextBlock
             {
                 Text = "没有找到匹配条件的节点。",
-                Classes = { "hint" },
-                Margin = new Thickness(0, 24, 0, 0),
+                Classes = { "muted" },
+                Margin = new Thickness(0, 32, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center
             });
             return;
@@ -337,77 +373,61 @@ internal sealed class NodeSelectorDialog : Window
             var onlineInGroup = groupNodes.Count(n => n.IsOnline);
             var isCollapsed = !hasSearch && _collapsedGroups.Contains(groupId);
 
-            // Group Panel Container
             var chevron = new TextBlock
             {
-                Text = isCollapsed ? "⌄" : "⌃",
-                FontWeight = FontWeight.Bold,
-                FontSize = 14,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Foreground = new SolidColorBrush(Color.FromArgb(160, 128, 128, 128))
+                Text = isCollapsed ? "▸" : "▾",
+                FontSize = 12,
+                Classes = { "muted" },
+                VerticalAlignment = VerticalAlignment.Center
             };
             var groupTitle = new TextBlock
             {
                 Text = displayName,
-                FontWeight = FontWeight.Bold,
-                FontSize = 14,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = new SolidColorBrush(Color.Parse("#0078D4"))
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center
             };
+            groupTitle[!TextBlock.ForegroundProperty] = this.GetResourceObservable("FrpmInkBrush").ToBinding();
+
             var groupBadge = new TextBlock
             {
-                Text = $"{groupNodes.Count} 个节点 ({onlineInGroup} 在线)",
-                Classes = { "hint" },
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0)
+                Text = $"{groupNodes.Count} 个节点 · {onlineInGroup} 在线",
+                Classes = { "muted" },
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center
             };
 
             var headerLeft = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Children = { groupTitle, groupBadge }
+                Spacing = 8,
+                Children = { chevron, groupTitle, groupBadge }
             };
-
-            var headerGrid = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(headerLeft, 0);
-            Grid.SetColumn(chevron, 1);
-            headerGrid.Children.Add(headerLeft);
-            headerGrid.Children.Add(chevron);
 
             var groupHeader = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(16, 0, 120, 212)),
-                Padding = new Thickness(12, 9),
+                Padding = new Thickness(14, 10),
                 Cursor = new Cursor(StandardCursorType.Hand),
-                Child = headerGrid
+                Child = headerLeft
             };
+            groupHeader[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmSubtleBrush").ToBinding();
 
             var cardsStack = new StackPanel
             {
-                Spacing = 6,
-                Margin = new Thickness(10, 10, 10, 6),
+                Spacing = 8,
+                Margin = new Thickness(12, 10, 12, 12),
                 IsVisible = !isCollapsed
-            };
-
-            var panelStack = new StackPanel
-            {
-                Children = { groupHeader, cardsStack }
             };
 
             var groupPanel = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromArgb(50, 0, 120, 212)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Margin = new Thickness(0, 0, 0, 8),
+                CornerRadius = new CornerRadius(10),
                 ClipToBounds = true,
-                Child = panelStack
+                Child = new StackPanel { Children = { groupHeader, cardsStack } }
             };
+            groupPanel[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmSurfaceBrush").ToBinding();
+            groupPanel[!Border.BorderBrushProperty] = this.GetResourceObservable("FrpmBorderBrush").ToBinding();
 
             var capturedGroupId = groupId;
             groupHeader.PointerPressed += (_, _) =>
@@ -417,28 +437,27 @@ internal sealed class NodeSelectorDialog : Window
                     _collapsedGroups.Remove(capturedGroupId);
                 }
                 var nowCollapsed = _collapsedGroups.Contains(capturedGroupId);
-                chevron.Text = nowCollapsed ? "⌄" : "⌃";
+                chevron.Text = nowCollapsed ? "▸" : "▾";
                 cardsStack.IsVisible = !nowCollapsed;
             };
 
             foreach (var node in groupNodes)
             {
-                cardsStack.Children.Add(CreateNodeCard(node));
+                cardsStack.Children.Add(CreateNodeCard(node, selectedProto));
             }
 
             _groupsContainer.Children.Add(groupPanel);
         }
     }
 
-    private Control CreateNodeCard(ProviderNodeModel node)
+    private Control CreateNodeCard(ProviderNodeModel node, string selectedProto)
     {
         var isSelected = SelectedNode is not null && string.Equals(node.Id, SelectedNode.Id, StringComparison.OrdinalIgnoreCase);
 
         var cardBorder = new Border
         {
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(12, 10),
-            Margin = new Thickness(0, 0, 0, 4),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(14, 11),
             Cursor = node.Available ? new Cursor(StandardCursorType.Hand) : new Cursor(StandardCursorType.No),
             Opacity = node.Available ? 1.0 : 0.55
         };
@@ -447,15 +466,15 @@ internal sealed class NodeSelectorDialog : Window
         {
             if (selected)
             {
-                cardBorder.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
-                cardBorder.BorderThickness = new Thickness(2);
-                cardBorder.Background = new SolidColorBrush(Color.FromArgb(24, 0, 120, 212));
+                cardBorder[!Border.BorderBrushProperty] = this.GetResourceObservable("FrpmAccentBrush").ToBinding();
+                cardBorder.BorderThickness = new Thickness(1.5);
+                cardBorder[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmAccentSoftBrush").ToBinding();
             }
             else
             {
                 cardBorder.BorderThickness = new Thickness(1);
-                cardBorder.BorderBrush = new SolidColorBrush(Color.Parse(hovered ? "#0078D4" : "#D2D0CE"));
-                cardBorder.Background = new SolidColorBrush(Color.Parse(hovered ? "#F8F9FA" : "#FFFFFF"));
+                cardBorder[!Border.BorderBrushProperty] = this.GetResourceObservable(hovered ? "FrpmAccentBrush" : "FrpmBorderBrush").ToBinding();
+                cardBorder[!Border.BackgroundProperty] = this.GetResourceObservable(hovered ? "FrpmSubtleBrush" : "FrpmSurfaceBrush").ToBinding();
             }
         }
 
@@ -474,15 +493,16 @@ internal sealed class NodeSelectorDialog : Window
             ApplyCardStyle(currentSelected);
         };
 
-        var contentStack = new StackPanel { Spacing = 4 };
+        var contentStack = new StackPanel { Spacing = 6 };
 
-        // Top line: Name + Online dot + VIP badge + Selected badge
-        var topLine = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        var statusDot = new TextBlock
+        // Top line: Status dot + Name + Node ID + Selected badge
+        var topLine = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        var statusDot = new Ellipse
         {
-            Text = node.IsOnline ? "🟢" : "🔴",
-            FontSize = 10,
+            Width = 8,
+            Height = 8,
+            Fill = new SolidColorBrush(Color.Parse(node.IsOnline ? "#16A34A" : "#DC2626")),
             VerticalAlignment = VerticalAlignment.Center
         };
         ToolTip.SetTip(statusDot, node.IsOnline ? "节点在线" : "节点离线/维护");
@@ -491,34 +511,33 @@ internal sealed class NodeSelectorDialog : Window
         {
             Text = node.Name,
             FontWeight = FontWeight.SemiBold,
-            FontSize = 14,
+            FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center
         };
+        nameText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("FrpmInkBrush").ToBinding();
+
+        var idText = new TextBlock
+        {
+            Text = $"#{node.Id}",
+            Classes = { "mono", "muted" },
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
         titleLeft.Children.Add(statusDot);
         titleLeft.Children.Add(nameText);
+        titleLeft.Children.Add(idText);
 
         var titleRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (node.IsVip)
-        {
-            var vipPill = new Border
-            {
-                Background = new SolidColorBrush(Color.Parse("#FFF4CE")),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1),
-                Child = new TextBlock { Text = "VIP", FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#8A5A00")) }
-            };
-            titleRight.Children.Add(vipPill);
-        }
-
         if (isSelected)
         {
             var selectedPill = new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#0078D4")),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 2),
-                Child = new TextBlock { Text = "✓ 已选中", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Brushes.White }
+                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(8, 2),
+                Child = new TextBlock { Text = "✓ 已选中", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White }
             };
+            selectedPill[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmAccentBrush").ToBinding();
             titleRight.Children.Add(selectedPill);
         }
 
@@ -533,23 +552,24 @@ internal sealed class NodeSelectorDialog : Window
         {
             var loadStack = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("60,*"),
-                Margin = new Thickness(0, 2, 0, 2),
+                ColumnDefinitions = new ColumnDefinitions("64,*"),
+                ColumnSpacing = 8,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var loadLabel = new TextBlock
             {
                 Text = $"负载 {node.LoadPercent}%",
-                Classes = { "hint" },
-                FontSize = 12,
+                Classes = { "muted" },
+                FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            var barColor = node.LoadPercent < 50 ? "#107C10" : node.LoadPercent < 80 ? "#8A5A00" : "#C42B1C";
+            var barColor = node.LoadPercent < 50 ? "#16A34A" : node.LoadPercent < 80 ? "#D97706" : "#DC2626";
             var loadBar = new ProgressBar
             {
                 Value = node.LoadPercent.Value,
                 Maximum = 100,
-                Height = 6,
+                Height = 5,
+                MinHeight = 5,
                 CornerRadius = new CornerRadius(3),
                 Foreground = new SolidColorBrush(Color.Parse(barColor)),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -562,31 +582,58 @@ internal sealed class NodeSelectorDialog : Window
             contentStack.Children.Add(loadStack);
         }
 
-        // Tags line (Bandwidth, Ratio, NeedKyc, NeedBeian)
-        var tags = new List<string>();
-        if (!string.IsNullOrWhiteSpace(node.Bandwidth)) tags.Add($"⚡ {node.Bandwidth}");
-        if (node.TrafficRatio is not null) tags.Add($"倍率: {node.TrafficRatio:0.#}x");
-        if (node.NeedKyc) tags.Add("需实名");
-        if (node.NeedBeian) tags.Add("需备案");
-
-        if (tags.Count > 0)
+        // Single compact row: Protocols | Other capability/meta pills
+        var protos = ParseProtocols(node.AllowedTypes);
+        var metaPills = new List<Control>();
+        if (node.IsVip)
         {
-            contentStack.Children.Add(new TextBlock
-            {
-                Text = string.Join(" · ", tags),
-                Classes = { "hint" },
-                FontSize = 12
-            });
+            metaPills.Add(CreateBadge("VIP", "#26D97706", "#B45309", "#55D97706", FontWeight.SemiBold));
+        }
+        if (!string.IsNullOrWhiteSpace(node.Bandwidth))
+        {
+            metaPills.Add(CreateNeutralBadge(node.Bandwidth));
+        }
+        if (node.TrafficRatio is not null)
+        {
+            metaPills.Add(CreateNeutralBadge($"{node.TrafficRatio:0.#}x 倍率"));
+        }
+        if (node.NeedKyc)
+        {
+            metaPills.Add(CreateBadge("需实名", "#1AD97706", "#B45309", "#44D97706"));
+        }
+        if (node.NeedBeian)
+        {
+            metaPills.Add(CreateBadge("需备案", "#1A2563EB", "#2563EB", "#442563EB"));
         }
 
-        if (!string.IsNullOrWhiteSpace(node.AllowedTypes))
+        if (protos.Count > 0 || metaPills.Count > 0)
         {
-            contentStack.Children.Add(new TextBlock
+            var tagWrap = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 5, LineSpacing = 4 };
+            foreach (var proto in protos)
             {
-                Text = $"支持协议: {node.AllowedTypes}",
-                Classes = { "hint" },
-                FontSize = 12
-            });
+                var isMatched = !string.IsNullOrWhiteSpace(selectedProto) &&
+                                string.Equals(proto, selectedProto, StringComparison.OrdinalIgnoreCase);
+                tagWrap.Children.Add(CreateProtocolBadge(proto.ToUpperInvariant(), isMatched));
+            }
+
+            if (protos.Count > 0 && metaPills.Count > 0)
+            {
+                var divider = new Border
+                {
+                    Width = 1,
+                    Height = 14,
+                    Margin = new Thickness(3, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                divider[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmBorderBrush").ToBinding();
+                tagWrap.Children.Add(divider);
+            }
+
+            foreach (var pill in metaPills)
+            {
+                tagWrap.Children.Add(pill);
+            }
+            contentStack.Children.Add(tagWrap);
         }
 
         // Description: 2 lines max, hover shows full tooltip
@@ -598,9 +645,8 @@ internal sealed class NodeSelectorDialog : Window
                 TextWrapping = TextWrapping.Wrap,
                 MaxLines = 2,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Classes = { "hint" },
-                FontStyle = FontStyle.Italic,
-                Margin = new Thickness(0, 2, 0, 0)
+                Classes = { "muted" },
+                FontSize = 11
             };
             ToolTip.SetTip(desc, node.Description);
             contentStack.Children.Add(desc);
@@ -620,11 +666,69 @@ internal sealed class NodeSelectorDialog : Window
             cardBorder.DoubleTapped += (_, _) =>
             {
                 SelectedNode = node;
-                Close(true);
+                Close(SelectedNode);
             };
         }
 
         return cardBorder;
+    }
+
+    private Border CreateProtocolBadge(string text, bool highlighted)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            Classes = { "mono" },
+            FontSize = 10,
+            FontWeight = highlighted ? FontWeight.SemiBold : FontWeight.Medium
+        };
+        label[!TextBlock.ForegroundProperty] = this.GetResourceObservable(highlighted ? "FrpmAccentBrush" : "FrpmSecondaryInkBrush").ToBinding();
+
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(6, 2),
+            BorderThickness = new Thickness(1),
+            Child = label
+        };
+        border[!Border.BackgroundProperty] = this.GetResourceObservable(highlighted ? "FrpmAccentSoftBrush" : "FrpmSubtleBrush").ToBinding();
+        border[!Border.BorderBrushProperty] = this.GetResourceObservable(highlighted ? "FrpmAccentBrush" : "FrpmBorderBrush").ToBinding();
+        return border;
+    }
+
+    private Border CreateNeutralBadge(string text)
+    {
+        var label = new TextBlock { Text = text, FontSize = 10 };
+        label[!TextBlock.ForegroundProperty] = this.GetResourceObservable("FrpmSecondaryInkBrush").ToBinding();
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(99),
+            Padding = new Thickness(7, 2),
+            BorderThickness = new Thickness(1),
+            Child = label
+        };
+        border[!Border.BackgroundProperty] = this.GetResourceObservable("FrpmSubtleBrush").ToBinding();
+        border[!Border.BorderBrushProperty] = this.GetResourceObservable("FrpmBorderBrush").ToBinding();
+        return border;
+    }
+
+    private static Border CreateBadge(string text, string bgHex, string fgHex, string borderHex, FontWeight weight = FontWeight.Medium)
+    {
+        return new Border
+        {
+            CornerRadius = new CornerRadius(99),
+            Padding = new Thickness(7, 2),
+            Background = new SolidColorBrush(Color.Parse(bgHex)),
+            BorderBrush = new SolidColorBrush(Color.Parse(borderHex)),
+            BorderThickness = new Thickness(1),
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 10,
+                FontWeight = weight,
+                Foreground = new SolidColorBrush(Color.Parse(fgHex))
+            }
+        };
     }
 
     private void ToggleAllGroups()

@@ -112,7 +112,7 @@ export function RunsPage() {
           <Select
             value={tunnelFilter}
             onChange={(e) => setTunnelFilter(e.target.value)}
-            className="w-48"
+            className="w-full sm:w-48"
           >
             <option value="">全部隧道</option>
             {tunnels.map((t) => (
@@ -155,7 +155,7 @@ export function RunsPage() {
       ) : (
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Runs List */}
-          <Card className="lg:col-span-4 flex flex-col min-h-0 overflow-hidden">
+          <Card className="lg:col-span-4 flex flex-col min-h-0 max-h-56 lg:max-h-none overflow-hidden">
             <div className="px-4 py-2.5 border-b border-line text-xs font-medium text-ink-muted flex items-center justify-between">
               <span>运行历史 ({runs.length})</span>
             </div>
@@ -196,7 +196,7 @@ export function RunsPage() {
           </Card>
 
           {/* Right: Live Log Terminal */}
-          <Card className="lg:col-span-8 flex flex-col min-h-0 overflow-hidden bg-[#0c0c0e] border-line text-zinc-200">
+          <Card className="lg:col-span-8 flex flex-col min-h-[55vh] lg:min-h-0 overflow-hidden bg-[#0c0c0e] border-line text-zinc-200">
             <div className="px-4 py-2.5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-[#111114]">
               <div className="flex items-center gap-2 min-w-0">
                 <Terminal className="w-4 h-4 text-zinc-400 shrink-0" />
@@ -208,14 +208,14 @@ export function RunsPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     value={logFilter}
                     onChange={(e) => setLogFilter(e.target.value)}
                     placeholder="过滤日志..."
-                    className="h-7 w-40 pl-7 pr-2.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-600"
+                    className="h-7 w-32 sm:w-40 pl-7 pr-2.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-600"
                   />
                 </div>
 

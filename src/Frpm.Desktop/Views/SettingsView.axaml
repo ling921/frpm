@@ -4,7 +4,7 @@
              x:Class="Frpm.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Left">
+    <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left" Margin="24,18,20,24">
       <StackPanel Spacing="2">
         <TextBlock Text="设置" Classes="pageTitle" />
         <TextBlock Text="自定义外观配色、后台同步策略与本机桌面集成" Classes="pageSubtitle" />
@@ -12,37 +12,107 @@
 
       <!-- Appearance -->
       <Border Classes="card">
-        <StackPanel Spacing="14">
-          <TextBlock Text="外观偏好" Classes="sectionTitle" />
-
-          <Grid ColumnDefinitions="160,220" ColumnSpacing="12">
-            <TextBlock Text="主题模式" Classes="muted" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding ThemeMode}" />
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="外观偏好" Classes="sectionTitle" />
+              <TextBlock Text="支持跟随系统或手动切换浅/深色，选色后即时预览" Classes="muted" FontSize="11" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="恢复默认" Classes="ghost" VerticalAlignment="Center"
+                    Command="{Binding ResetAppearanceCommand}" />
           </Grid>
 
+          <!-- Theme Mode Segmented Control -->
           <StackPanel Spacing="6">
-            <TextBlock Text="强调色预设" Classes="muted" />
-            <WrapPanel Orientation="Horizontal">
-              <Button Content="靛蓝 Indigo" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#4f46e5|#6366f1" />
-              <Button Content="天蓝 Blue" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#2563eb|#3b82f6" />
-              <Button Content="翡翠 Emerald" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#059669|#10b981" />
-              <Button Content="紫罗兰 Violet" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#7c3aed|#8b5cf6" />
-              <Button Content="玫瑰 Rose" Classes="secondary" Margin="0,0,8,6" Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#e11d48|#f43f5e" />
+            <TextBlock Text="主题模式" Classes="muted" FontSize="12" />
+            <Border Background="{DynamicResource FrpmSubtleBrush}" BorderBrush="{DynamicResource FrpmBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Content="跟随系统" Classes="segment" Classes.active="{Binding IsAutoTheme}"
+                        Command="{Binding SetThemeModeCommand}" CommandParameter="auto" />
+                <Button Content="浅色模式" Classes="segment" Classes.active="{Binding IsLightTheme}"
+                        Command="{Binding SetThemeModeCommand}" CommandParameter="light" />
+                <Button Content="深色模式" Classes="segment" Classes.active="{Binding IsDarkTheme}"
+                        Command="{Binding SetThemeModeCommand}" CommandParameter="dark" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Accent Presets with Color Swatch Dots -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="强调色预设" Classes="muted" FontSize="12" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+              <Button Classes="accentChip" Classes.active="{Binding IsIndigoPreset}"
+                      Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#4f46e5|#6366f1">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="12" Height="12" Fill="#4F46E5" VerticalAlignment="Center" />
+                  <TextBlock Text="靛蓝 Indigo" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accentChip" Classes.active="{Binding IsBluePreset}"
+                      Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#2563eb|#3b82f6">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="12" Height="12" Fill="#2563EB" VerticalAlignment="Center" />
+                  <TextBlock Text="天蓝 Blue" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accentChip" Classes.active="{Binding IsEmeraldPreset}"
+                      Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#059669|#10b981">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="12" Height="12" Fill="#059669" VerticalAlignment="Center" />
+                  <TextBlock Text="翡翠 Emerald" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accentChip" Classes.active="{Binding IsVioletPreset}"
+                      Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#7c3aed|#8b5cf6">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="12" Height="12" Fill="#7C3AED" VerticalAlignment="Center" />
+                  <TextBlock Text="紫罗兰 Violet" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accentChip" Classes.active="{Binding IsRosePreset}"
+                      Command="{Binding ApplyAccentPresetCommand}" CommandParameter="#e11d48|#f43f5e">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="12" Height="12" Fill="#E11D48" VerticalAlignment="Center" />
+                  <TextBlock Text="玫瑰 Rose" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
             </WrapPanel>
           </StackPanel>
 
+          <!-- Custom Color Pickers (ColorPicker + HEX TextBox) -->
           <UniformGrid Columns="2" ColumnSpacing="14">
-            <StackPanel Spacing="4">
-              <TextBlock Text="浅色模式强调色 (#RRGGBB)" Classes="muted" FontSize="11" />
-              <TextBox Text="{Binding LightPrimaryColor}" FontFamily="JetBrains Mono, Consolas, monospace" />
+            <StackPanel Spacing="6">
+              <TextBlock Text="浅色模式强调色" Classes="muted" FontSize="11" />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <ColorPicker Grid.Column="0"
+                             Color="{Binding LightAccentColor, Mode=TwoWay}"
+                             IsAlphaEnabled="False"
+                             IsAlphaVisible="False"
+                             IsColorPaletteVisible="True"
+                             ToolTip.Tip="点击打开调色板选择浅色模式强调色" />
+                <TextBox Grid.Column="1" Text="{Binding LightPrimaryColor}"
+                         FontFamily="JetBrains Mono, Consolas, monospace" Watermark="#4f46e5" />
+              </Grid>
             </StackPanel>
-            <StackPanel Spacing="4">
-              <TextBlock Text="深色模式强调色 (#RRGGBB)" Classes="muted" FontSize="11" />
-              <TextBox Text="{Binding DarkPrimaryColor}" FontFamily="JetBrains Mono, Consolas, monospace" />
+            <StackPanel Spacing="6">
+              <TextBlock Text="深色模式强调色" Classes="muted" FontSize="11" />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <ColorPicker Grid.Column="0"
+                             Color="{Binding DarkAccentColor, Mode=TwoWay}"
+                             IsAlphaEnabled="False"
+                             IsAlphaVisible="False"
+                             IsColorPaletteVisible="True"
+                             ToolTip.Tip="点击打开调色板选择深色模式强调色" />
+                <TextBox Grid.Column="1" Text="{Binding DarkPrimaryColor}"
+                         FontFamily="JetBrains Mono, Consolas, monospace" Watermark="#6366f1" />
+              </Grid>
             </StackPanel>
           </UniformGrid>
 
-          <Button Content="保存外观" Classes="primary" HorizontalAlignment="Left" Command="{Binding SaveAppearanceCommand}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="保存外观" Classes="primary" Command="{Binding SaveAppearanceCommand}" />
+          </StackPanel>
         </StackPanel>
       </Border>
 
@@ -62,7 +132,7 @@
             <Border Classes="subtleBox">
               <StackPanel Spacing="2">
                 <TextBlock Text="FRPM 版本" Classes="muted" FontSize="11" />
-                <TextBlock Text="{Binding AppVersion}" Classes="mono" Foreground="{DynamicResource FrpmInkBrush}" />
+                <SelectableTextBlock Text="{Binding AppVersion}" FontFamily="JetBrains Mono, Consolas, monospace" FontSize="12" Foreground="{DynamicResource FrpmInkBrush}" />
               </StackPanel>
             </Border>
             <Border Classes="subtleBox">
@@ -74,13 +144,13 @@
             <Border Classes="subtleBox">
               <StackPanel Spacing="2">
                 <TextBlock Text="操作系统" Classes="muted" FontSize="11" />
-                <TextBlock Text="{Binding OsInfo}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FrpmInkBrush}" />
+                <SelectableTextBlock Text="{Binding OsInfo}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FrpmInkBrush}" />
               </StackPanel>
             </Border>
             <Border Classes="subtleBox">
               <StackPanel Spacing="2">
                 <TextBlock Text="运行时框架" Classes="muted" FontSize="11" />
-                <TextBlock Text="{Binding FrameworkInfo}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmInkBrush}" />
+                <SelectableTextBlock Text="{Binding FrameworkInfo}" FontFamily="JetBrains Mono, Consolas, monospace" FontSize="11" Foreground="{DynamicResource FrpmInkBrush}" />
               </StackPanel>
             </Border>
           </UniformGrid>
@@ -92,14 +162,20 @@
         <StackPanel Spacing="12">
           <TextBlock Text="桌面端集成" Classes="sectionTitle" />
 
-          <CheckBox Content="登录 Windows 时自动在系统托盘中启动 FRPM"
+          <CheckBox Content="登录系统时自动在系统托盘中启动 FRPM"
                     IsVisible="{Binding SupportsAutostart}"
                     IsChecked="{Binding StartWithWindows}"
                     Command="{Binding ToggleAutostartCommand}" />
 
           <StackPanel Spacing="4">
             <TextBlock Text="本地数据目录" Classes="muted" FontSize="11" />
-            <TextBlock Text="{Binding DataDirPath}" Classes="mono" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <SelectableTextBlock Grid.Column="0" Text="{Binding DataDirPath}"
+                                   FontFamily="JetBrains Mono, Consolas, monospace" FontSize="11"
+                                   Foreground="{DynamicResource FrpmSecondaryInkBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="复制路径" Classes="ghost"
+                      Command="{Binding CopyTextCommand}" CommandParameter="{Binding DataDirPath}" />
+            </Grid>
           </StackPanel>
 
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -109,12 +185,43 @@
         </StackPanel>
       </Border>
 
-      <!-- About & Tech Stack -->
+      <!-- About & Tech Stack (Clickable Links + Copyable Text) -->
       <Border Classes="card">
-        <StackPanel Spacing="6">
-          <TextBlock Text="关于 FRPM" Classes="sectionTitle" />
-          <TextBlock Text="开源仓库：https://github.com/ling921/frpm · Apache-2.0 License" Classes="muted" FontSize="12" />
-          <TextBlock Text="技术栈：Avalonia UI · .NET · CommunityToolkit.Mvvm · SQLite" Classes="muted" FontSize="11" />
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="关于 FRPM" Classes="sectionTitle" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="Apache-2.0 License" FontSize="11" Foreground="{DynamicResource FrpmSecondaryInkBrush}" />
+            </Border>
+          </Grid>
+
+          <Grid ColumnDefinitions="80,*,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="开源仓库" Classes="muted" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="https://github.com/ling921/frpm ↗" Classes="linkBtn"
+                    HorizontalAlignment="Left"
+                    Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/ling921/frpm" />
+            <Button Grid.Column="2" Content="复制" Classes="ghost"
+                    Command="{Binding CopyTextCommand}" CommandParameter="https://github.com/ling921/frpm" />
+          </Grid>
+
+          <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="快捷链接" Classes="muted" VerticalAlignment="Center" />
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="12" LineSpacing="4">
+              <Button Content="版本发布 (Releases) ↗" Classes="linkBtn"
+                      Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/ling921/frpm/releases" />
+              <Button Content="问题反馈 (Issues) ↗" Classes="linkBtn"
+                      Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/ling921/frpm/issues" />
+              <Button Content="Avalonia UI ↗" Classes="linkBtn"
+                      Command="{Binding OpenUrlCommand}" CommandParameter="https://avaloniaui.net" />
+            </WrapPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="技术栈" Classes="muted" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1"
+                                 Text="Avalonia UI · FluentAvalonia · .NET · CommunityToolkit.Mvvm · SQLite"
+                                 FontSize="12" Foreground="{DynamicResource FrpmSecondaryInkBrush}" VerticalAlignment="Center" />
+          </Grid>
         </StackPanel>
       </Border>
     </StackPanel>

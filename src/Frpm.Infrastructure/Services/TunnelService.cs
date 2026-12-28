@@ -33,15 +33,16 @@ public sealed class TunnelService(
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return new(
             await db.ProviderAccounts.CountAsync(cancellationToken),
-            await db.Tunnels.CountAsync(x => x.DeletedAt == null, cancellationToken),
-            await db.Tunnels.CountAsync(x => x.RuntimeState == TunnelRuntimeState.Running, cancellationToken),
-            await db.Tunnels.CountAsync(x => x.RuntimeState == TunnelRuntimeState.Failed, cancellationToken),
-            await db.Tunnels.CountAsync(x => x.RemoteState == TunnelRemoteState.RemoteMissing, cancellationToken));
+            await db.Tunnels.CountAsync(x => x.DeletedAt == null && !x.IsHidden, cancellationToken),
+            await db.Tunnels.CountAsync(x => x.DeletedAt == null && !x.IsHidden && x.RuntimeState == TunnelRuntimeState.Running, cancellationToken),
+            await db.Tunnels.CountAsync(x => x.DeletedAt == null && !x.IsHidden && x.RuntimeState == TunnelRuntimeState.Failed, cancellationToken),
+            await db.Tunnels.CountAsync(x => x.DeletedAt == null && !x.IsHidden && x.RemoteState == TunnelRemoteState.RemoteMissing, cancellationToken));
     }
 
     public async Task<DashboardOverviewModel> GetOverviewAsync(CancellationToken cancellationToken = default)
     {
-        var tunnels = await GetListAsync(cancellationToken);
+        var allTunnels = await GetListAsync(cancellationToken);
+        var tunnels = allTunnels.Where(x => !x.IsHidden).ToList();
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var accounts = await db.ProviderAccounts.AsNoTracking()
@@ -151,7 +152,9 @@ public sealed class TunnelService(
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var tunnels = await db.Tunnels.AsNoTracking().Include(x => x.ProviderAccount).Where(x => x.DeletedAt == null)
-            .OrderBy(x => x.ProviderAccount.DisplayName).ThenBy(x => x.Name)
+            .OrderByDescending(x => x.IsPinned)
+            .ThenBy(x => x.ProviderAccount.DisplayName)
+            .ThenBy(x => x.Name)
             .ToListAsync(cancellationToken);
         return tunnels.Select(tunnel =>
         {
@@ -346,6 +349,44 @@ public sealed class TunnelService(
         await provider.KickTunnelAsync(tunnel.ProviderAccount.ApiBaseUrl, credentials, tunnel.RemoteId, cancellationToken);
         await provider.SetTunnelDisabledAsync(tunnel.ProviderAccount.ApiBaseUrl, credentials, tunnel.RemoteId, false, cancellationToken);
         tunnel.RemoteState = TunnelRemoteState.Inactive;
+        tunnel.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetHiddenAsync(Guid id, SetTunnelHiddenRequest request, CancellationToken cancellationToken = default)
+    {
+        bool shouldStop;
+        await using (var checkDb = await dbContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            var existing = await checkDb.Tunnels.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, cancellationToken)
+                ?? throw new KeyNotFoundException("隧道不存在。");
+            shouldStop = request.IsHidden && (
+                existing.RuntimeState is TunnelRuntimeState.Running or TunnelRuntimeState.Starting ||
+                existing.DesiredState == TunnelDesiredState.Running);
+        }
+
+        if (shouldStop)
+        {
+            await supervisor.StopAsync(id, "隧道已在本机隐藏并停止。", cancellationToken);
+        }
+
+        await using var gate = await operationLock.AcquireAsync($"tunnel:{id}", cancellationToken);
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var tunnel = await db.Tunnels.SingleOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, cancellationToken)
+            ?? throw new KeyNotFoundException("隧道不存在。");
+        tunnel.IsHidden = request.IsHidden;
+        tunnel.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetPinnedAsync(Guid id, SetTunnelPinnedRequest request, CancellationToken cancellationToken = default)
+    {
+        await using var gate = await operationLock.AcquireAsync($"tunnel:{id}", cancellationToken);
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var tunnel = await db.Tunnels.SingleOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, cancellationToken)
+            ?? throw new KeyNotFoundException("隧道不存在。");
+        tunnel.IsPinned = request.IsPinned;
         tunnel.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
     }

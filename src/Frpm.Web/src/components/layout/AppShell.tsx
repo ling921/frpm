@@ -224,18 +224,33 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="p-2 -ml-2 rounded-lg text-ink-secondary hover:bg-subtle"
+            className="p-2 -ml-2 rounded-lg text-ink-secondary hover:bg-subtle cursor-pointer"
+            aria-label="打开导航菜单"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="text-sm font-semibold">FRPM</span>
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="p-2 -mr-2 rounded-lg text-ink-secondary hover:bg-subtle"
-          >
-            <Search className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <img src="/frpm-mark.svg" alt="FRPM" className="w-6 h-6 rounded-md shadow-2xs" />
+            <span className="text-sm font-semibold tracking-tight">FRPM</span>
+          </div>
+          <div className="flex items-center gap-1 -mr-1">
+            <button
+              type="button"
+              onClick={toggleQuickTheme}
+              className="p-2 rounded-lg text-ink-secondary hover:bg-subtle cursor-pointer"
+              aria-label="切换浅/深色主题"
+            >
+              {resolvedDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="p-2 rounded-lg text-ink-secondary hover:bg-subtle cursor-pointer"
+              aria-label="打开搜索与命令面板"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4 flex flex-col">

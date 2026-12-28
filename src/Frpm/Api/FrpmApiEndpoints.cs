@@ -51,6 +51,8 @@ public static class FrpmApiEndpoints
             Results.Ok(await workspace.KickTunnelsAsync(req.TunnelIds, ct)));
         tunnels.MapPost("/batch/delete", async (BatchTunnelIdsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
             Results.Ok(await workspace.DeleteTunnelsAsync(req.TunnelIds, ct)));
+        tunnels.MapPost("/batch/hidden", async (BatchTunnelHiddenRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
+            Results.Ok(await workspace.SetTunnelsHiddenAsync(req.TunnelIds, req.IsHidden, ct)));
         tunnels.MapPost("/batch/all", async (SetAllTunnelsRequest req, IFrpmWorkspace workspace, CancellationToken ct) =>
         {
             await workspace.SetAllTunnelsRunningAsync(req.Running, ct);
@@ -119,3 +121,5 @@ public static class FrpmApiEndpoints
         return Results.Content(html, "text/html; charset=utf-8");
     }
 }
+
+public sealed record BatchTunnelHiddenRequest(IReadOnlyCollection<Guid> TunnelIds, bool IsHidden);
