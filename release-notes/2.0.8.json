@@ -1,0 +1,4 @@
+{
+  "zh-cn": "修复：补全 ME Frp TCP/UDP 隧道的节点地址信息，解决公网地址仅显示和复制端口号而缺少节点 IP/域名的问题；同步或保存隧道时若节点地址缺失也会自动从节点列表补全。",
+  "en-us": "Fixed: Populated node address metadata for ME Frp TCP/UDP tunnels so public addresses display and copy the full host:port instead of only the port; syncing or saving tunnels now also falls back to the node list when node_address is missing."
+}
