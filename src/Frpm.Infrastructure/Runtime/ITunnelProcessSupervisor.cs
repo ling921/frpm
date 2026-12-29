@@ -15,6 +15,8 @@ public interface ITunnelProcessSupervisor
 public sealed class TunnelCircuitBreakerState
 {
     public int ConsecutiveFailures { get; set; }
+    public int OnlineConflictRetries { get; set; }
+    public DateTimeOffset? RecentLocalShutdownAt { get; set; }
     public DateTimeOffset? LastFailureTime { get; set; }
     public DateTimeOffset? NextRetryTime { get; set; }
     public bool IsTripped { get; set; }

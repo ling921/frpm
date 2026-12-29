@@ -49,4 +49,39 @@ public sealed class TunnelCircuitBreakerTests
         Assert.Equal(0, state.ConsecutiveFailures);
         Assert.False(state.IsTripped);
     }
+
+    [Fact]
+    public void ShouldRetryOnlineConflict_OnlyWithinGraceWindowAndRetryLimit()
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        // Without a recent local shutdown, never auto-retry on online conflict.
+        var foreignConflict = new TunnelCircuitBreakerState();
+        Assert.False(TunnelProcessSupervisor.ShouldRetryOnlineConflict(foreignConflict, now));
+
+        // After a recent local shutdown, retry up to MaxOnlineConflictRetries.
+        var recentRestart = new TunnelCircuitBreakerState
+        {
+            RecentLocalShutdownAt = now.AddSeconds(-30)
+        };
+        Assert.True(TunnelProcessSupervisor.ShouldRetryOnlineConflict(recentRestart, now));
+
+        recentRestart.OnlineConflictRetries = TunnelProcessSupervisor.MaxOnlineConflictRetries;
+        Assert.False(TunnelProcessSupervisor.ShouldRetryOnlineConflict(recentRestart, now));
+
+        // Outside grace window, do not auto-retry.
+        var expired = new TunnelCircuitBreakerState
+        {
+            RecentLocalShutdownAt = now - TunnelProcessSupervisor.OnlineConflictGraceWindow - TimeSpan.FromSeconds(1)
+        };
+        Assert.False(TunnelProcessSupervisor.ShouldRetryOnlineConflict(expired, now));
+    }
+
+    [Fact]
+    public void GetOnlineConflictRetryDelaySeconds_UsesGraduatedBackoff()
+    {
+        Assert.Equal(15, TunnelProcessSupervisor.GetOnlineConflictRetryDelaySeconds(1));
+        Assert.Equal(30, TunnelProcessSupervisor.GetOnlineConflictRetryDelaySeconds(2));
+        Assert.Equal(60, TunnelProcessSupervisor.GetOnlineConflictRetryDelaySeconds(3));
+    }
 }

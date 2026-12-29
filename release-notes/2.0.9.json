@@ -1,0 +1,4 @@
+{
+  "zh-cn": "改进：优化隧道停止与重启恢复机制。Linux 下停止隧道优先发送 SIGTERM 优雅退出，应用关闭时仅对本机正在运行的隧道尝试释放远端会话；若重启后短时间内遇到远端仍显示在线，改为有限次数退避重试（不自动踢下线），兼顾自动恢复与多设备共用同一供应商时的安全性。",
+  "en-us": "Improved: Enhanced tunnel shutdown and restart recovery. On Linux, tunnels now receive SIGTERM for graceful shutdown before falling back to SIGKILL, and app shutdown releases remote sessions only for tunnels owned by this instance. Online conflicts shortly after a local restart now perform bounded non-kicking backoff retries to recover automatically without disconnecting other devices."
+}
