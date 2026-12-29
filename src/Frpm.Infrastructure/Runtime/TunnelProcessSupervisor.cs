@@ -314,13 +314,12 @@ public sealed partial class TunnelProcessSupervisor(
         await db.SaveChangesAsync(cancellationToken);
 
         var cutoff = now - OnlineConflictGraceWindow;
-        var recentlyEndedIds = await db.TunnelRuns
+        var stoppedRuns = await db.TunnelRuns
             .AsNoTracking()
-            .Where(x => x.EndedAt != null && x.EndedAt >= cutoff && x.StopRequested)
-            .Select(x => x.TunnelId)
-            .Distinct()
+            .Where(x => x.EndedAt != null && x.StopRequested)
+            .Select(x => new { x.TunnelId, x.EndedAt })
             .ToListAsync(cancellationToken);
-        foreach (var recentId in recentlyEndedIds)
+        foreach (var recentId in stoppedRuns.Where(x => x.EndedAt >= cutoff).Select(x => x.TunnelId).Distinct())
         {
             recentlyOwnedTunnels.Add(recentId);
         }

@@ -1,0 +1,4 @@
+{
+  "zh-cn": "修复：紧急修复 2.0.9 启动恢复时 EF Core SQLite 无法翻译 DateTimeOffset 比较查询导致隧道未自动恢复的问题。",
+  "en-us": "Fixed: Hotfix for 2.0.9 where an untranslatable EF Core SQLite DateTimeOffset comparison in RestoreAsync prevented tunnels from automatically recovering on startup."
+}
