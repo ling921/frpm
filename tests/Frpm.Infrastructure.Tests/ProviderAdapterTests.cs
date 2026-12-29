@@ -209,6 +209,51 @@ public sealed class ProviderAdapterTests
     }
 
     [Fact]
+    public async Task MeFrp_get_tunnels_populates_node_name_and_address_for_tcp_tunnel()
+    {
+        var provider = new MeFrpProvider(new FakeHttpClientFactory(_ =>
+            Json("""
+                {
+                  "code": 200,
+                  "data": {
+                    "nodes": [{"nodeId": 7, "name": "HK", "hostname": "hk.example.test", "allowGroup": "default"}],
+                    "proxies": [{
+                      "proxyId": 99,
+                      "proxyName": "terraria",
+                      "proxyType": "tcp",
+                      "isBanned": false,
+                      "isDisabled": false,
+                      "localIp": "127.0.0.1",
+                      "localPort": 7777,
+                      "remotePort": 39320,
+                      "nodeId": 7,
+                      "isOnline": true,
+                      "domain": ""
+                    }]
+                  },
+                  "message": "获取隧道列表成功"
+                }
+                """)));
+
+        var page = await provider.GetTunnelsAsync("https://api.mefrp.com/api", new ProviderCredentials("me-token"), 1, CancellationToken.None);
+
+        var tunnel = Assert.Single(page.Items);
+        Assert.Equal("39320", tunnel.RemoteAddress);
+        Assert.Equal("HK", tunnel.NodeName);
+        Assert.Equal("hk.example.test", ProviderPayloadHelper.ReadString(tunnel.PayloadJson, "node_address"));
+    }
+
+    [Fact]
+    public void ProviderPayloadHelper_with_node_address_preserves_existing_and_populates_missing()
+    {
+        var missing = ProviderPayloadHelper.WithNodeAddress("""{"proxyId":1,"remotePort":39320}""", "hk.example.test");
+        Assert.Equal("hk.example.test", ProviderPayloadHelper.ReadString(missing, "node_address"));
+
+        var existing = ProviderPayloadHelper.WithNodeAddress("""{"proxyId":1,"node_address":"keep.example.test"}""", "new.example.test");
+        Assert.Equal("keep.example.test", ProviderPayloadHelper.ReadString(existing, "node_address"));
+    }
+
+    [Fact]
     public async Task MeFrp_create_uses_documented_body_and_refreshes_remote_id()
     {
         string? createBody = null;
