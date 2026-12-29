@@ -37,26 +37,31 @@ public sealed class TunnelSyncService(
                 page++;
             }
 
-            if (remoteTunnels.Any(tunnel => !string.IsNullOrWhiteSpace(tunnel.NodeId) && string.IsNullOrWhiteSpace(tunnel.NodeName)))
+            if (remoteTunnels.Any(tunnel =>
+                !string.IsNullOrWhiteSpace(tunnel.NodeId) &&
+                (string.IsNullOrWhiteSpace(tunnel.NodeName) || !ProviderPayloadHelper.HasNodeAddress(tunnel.PayloadJson))))
             {
                 try
                 {
-                    var nodeNames = (await provider.GetNodesAsync(account.ApiBaseUrl, credentials, cancellationToken))
-                        .ToDictionary(node => node.Id, node => node.Name, StringComparer.Ordinal);
+                    var nodeLookup = (await provider.GetNodesAsync(account.ApiBaseUrl, credentials, cancellationToken))
+                        .ToDictionary(node => node.Id, StringComparer.Ordinal);
                     for (var index = 0; index < remoteTunnels.Count; index++)
                     {
                         var tunnel = remoteTunnels[index];
-                        if (string.IsNullOrWhiteSpace(tunnel.NodeName)
-                            && tunnel.NodeId is { } nodeId
-                            && nodeNames.TryGetValue(nodeId, out var nodeName))
+                        if (tunnel.NodeId is { } nodeId && nodeLookup.TryGetValue(nodeId, out var node))
                         {
-                            remoteTunnels[index] = tunnel with { NodeName = nodeName };
+                            var nodeName = string.IsNullOrWhiteSpace(tunnel.NodeName) ? node.Name : tunnel.NodeName;
+                            var payload = ProviderPayloadHelper.WithNodeAddress(tunnel.PayloadJson, node.Address);
+                            if (nodeName != tunnel.NodeName || payload != tunnel.PayloadJson)
+                            {
+                                remoteTunnels[index] = tunnel with { NodeName = nodeName, PayloadJson = payload };
+                            }
                         }
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogWarning(ex, "无法为供应商账号 {AccountId} 补充节点名称，隧道同步将继续。", accountId);
+                    logger.LogWarning(ex, "无法为供应商账号 {AccountId} 补充节点信息，隧道同步将继续。", accountId);
                 }
             }
 

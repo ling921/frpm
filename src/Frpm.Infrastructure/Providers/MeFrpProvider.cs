@@ -133,9 +133,10 @@ public sealed class MeFrpProvider(
         using var document = await SendAsync(apiBaseUrl, credentials, HttpMethod.Get, "auth/proxy/list", null, cancellationToken);
         EnsureSuccess(document.RootElement);
         var data = Data(document.RootElement);
+        var nodes = ReadNodeLookup(data);
         var proxies = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("proxies", out var list) ? list : default;
         var items = proxies.ValueKind == JsonValueKind.Array
-            ? proxies.EnumerateArray().Select(MapTunnel).Where(tunnel => tunnel is not null).Cast<ProviderTunnel>().ToList()
+            ? proxies.EnumerateArray().Select(proxy => MapTunnel(proxy, nodes)).Where(tunnel => tunnel is not null).Cast<ProviderTunnel>().ToList()
             : [];
         return new(items, 1, 1);
     }
@@ -507,7 +508,29 @@ public sealed class MeFrpProvider(
         useCompression = AdvancedBoolean(request, "useCompression")
     };
 
-    private static ProviderTunnel? MapTunnel(JsonElement value)
+    private static IReadOnlyDictionary<string, (string? Name, string? Hostname)> ReadNodeLookup(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("nodes", out var list) ||
+            list.ValueKind != JsonValueKind.Array)
+        {
+            return new Dictionary<string, (string? Name, string? Hostname)>(StringComparer.Ordinal);
+        }
+
+        var result = new Dictionary<string, (string? Name, string? Hostname)>(StringComparer.Ordinal);
+        foreach (var node in list.EnumerateArray())
+        {
+            var id = String(node, "nodeId");
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                result[id] = (String(node, "name"), String(node, "hostname"));
+            }
+        }
+
+        return result;
+    }
+
+    private static ProviderTunnel? MapTunnel(JsonElement value, IReadOnlyDictionary<string, (string? Name, string? Hostname)> nodes)
     {
         var id = String(value, "proxyId");
         var name = String(value, "proxyName");
@@ -516,19 +539,29 @@ public sealed class MeFrpProvider(
             return null;
         }
 
+        var nodeId = String(value, "nodeId");
+        string? nodeName = null;
+        string? nodeHostname = null;
+        if (!string.IsNullOrWhiteSpace(nodeId) && nodes.TryGetValue(nodeId, out var nodeInfo))
+        {
+            nodeName = nodeInfo.Name;
+            nodeHostname = nodeInfo.Hostname;
+        }
+
         var online = Boolean(value, "isOnline");
+        var payload = ProviderPayloadHelper.WithNodeAddress(value.GetRawText(), nodeHostname);
         return new(
             id,
             name,
             null,
             String(value, "proxyType") ?? "tcp",
-            String(value, "nodeId"),
-            null,
+            nodeId,
+            nodeName,
             String(value, "localIp"),
             Integer(value, "localPort"),
             ReadRemoteAddress(value),
             online is null ? null : online.Value ? "active" : "inactive",
-            value.GetRawText());
+            payload);
     }
 
     private static ProviderTunnel FromRequest(SaveTunnelRequest request, string id, string name, string payload) =>

@@ -435,7 +435,8 @@ public sealed class TunnelService(
         ProviderTunnel tunnel,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(tunnel.NodeId) || !string.IsNullOrWhiteSpace(tunnel.NodeName))
+        if (string.IsNullOrWhiteSpace(tunnel.NodeId) ||
+            (!string.IsNullOrWhiteSpace(tunnel.NodeName) && ProviderPayloadHelper.HasNodeAddress(tunnel.PayloadJson)))
         {
             return tunnel;
         }
@@ -443,12 +444,15 @@ public sealed class TunnelService(
         try
         {
             var nodes = await provider.GetNodesAsync(apiBaseUrl, credentials, cancellationToken);
-            var nodeName = nodes.FirstOrDefault(node => string.Equals(node.Id, tunnel.NodeId, StringComparison.Ordinal))?.Name;
-            return string.IsNullOrWhiteSpace(nodeName) ? tunnel : tunnel with { NodeName = nodeName };
+            var node = nodes.FirstOrDefault(n => string.Equals(n.Id, tunnel.NodeId, StringComparison.Ordinal));
+            if (node is null) return tunnel;
+            var nodeName = string.IsNullOrWhiteSpace(tunnel.NodeName) ? node.Name : tunnel.NodeName;
+            var payload = ProviderPayloadHelper.WithNodeAddress(tunnel.PayloadJson, node.Address);
+            return tunnel with { NodeName = nodeName, PayloadJson = payload };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "无法为隧道 {RemoteId} 补充节点名称，保存将继续。", tunnel.RemoteId);
+            logger.LogWarning(ex, "无法为隧道 {RemoteId} 补充节点信息，保存将继续。", tunnel.RemoteId);
             return tunnel;
         }
     }
