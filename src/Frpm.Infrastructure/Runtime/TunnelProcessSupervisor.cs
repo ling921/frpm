@@ -17,7 +17,7 @@ using Microsoft.Extensions.Options;
 namespace Frpm.Infrastructure.Runtime;
 
 [SingletonService(typeof(ITunnelProcessSupervisor))]
-public sealed class TunnelProcessSupervisor(
+public sealed partial class TunnelProcessSupervisor(
     IDbContextFactory<ApplicationDbContext> dbContextFactory,
     IFrpProviderFactory providerFactory,
     CredentialProtector credentialProtector,
@@ -26,6 +26,11 @@ public sealed class TunnelProcessSupervisor(
     RunLogBuffer logBuffer,
     ILogger<TunnelProcessSupervisor> logger) : ITunnelProcessSupervisor
 {
+    internal const int MaxOnlineConflictRetries = 3;
+    internal static readonly TimeSpan OnlineConflictGraceWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan GracefulStopTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ShutdownKickTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ConcurrentDictionary<Guid, ManagedProcess> _processes = new();
     private readonly ConcurrentDictionary<Guid, TunnelCircuitBreakerState> _circuitBreakers = new();
     private readonly string _dataDirectory = Path.GetFullPath(storageOptions.Value.DataDirectory);
@@ -46,12 +51,26 @@ public sealed class TunnelProcessSupervisor(
             (_, state) =>
             {
                 state.ConsecutiveFailures = 0;
+                state.OnlineConflictRetries = 0;
+                state.RecentLocalShutdownAt = null;
                 state.IsTripped = false;
                 state.TripReason = null;
                 state.NextRetryTime = null;
                 return state;
             });
     }
+
+    internal static bool ShouldRetryOnlineConflict(TunnelCircuitBreakerState circuit, DateTimeOffset now) =>
+        circuit.RecentLocalShutdownAt is { } shutdownAt
+        && now - shutdownAt <= OnlineConflictGraceWindow
+        && circuit.OnlineConflictRetries < MaxOnlineConflictRetries;
+
+    internal static int GetOnlineConflictRetryDelaySeconds(int retryCount) => retryCount switch
+    {
+        1 => 15,
+        2 => 30,
+        _ => 60
+    };
 
     public async Task TryAutoRecoverAsync(Guid tunnelId, CancellationToken cancellationToken = default)
     {
@@ -253,12 +272,7 @@ public sealed class TunnelProcessSupervisor(
         if (_processes.TryGetValue(tunnelId, out var managed))
         {
             managed.StopRequested = true;
-            try
-            {
-                if (!managed.Process.HasExited) managed.Process.Kill(true);
-                await managed.Process.WaitForExitAsync(cancellationToken);
-            }
-            catch (InvalidOperationException) { }
+            await TerminateProcessGracefullyAsync(managed.Process, GracefulStopTimeout, cancellationToken);
         }
 
         await using var finalDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -285,15 +299,31 @@ public sealed class TunnelProcessSupervisor(
 
     public async Task RestoreAsync(CancellationToken cancellationToken = default)
     {
+        var now = DateTimeOffset.UtcNow;
+        var recentlyOwnedTunnels = new HashSet<Guid>();
+
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var staleRuns = await db.TunnelRuns.Where(x => x.EndedAt == null).ToListAsync(cancellationToken);
         foreach (var run in staleRuns)
         {
             TryTerminateValidatedStaleProcess(run);
-            run.EndedAt = DateTimeOffset.UtcNow;
+            run.EndedAt = now;
             run.Summary = "应用启动时清理上一运行实例。";
+            recentlyOwnedTunnels.Add(run.TunnelId);
         }
         await db.SaveChangesAsync(cancellationToken);
+
+        var cutoff = now - OnlineConflictGraceWindow;
+        var recentlyEndedIds = await db.TunnelRuns
+            .AsNoTracking()
+            .Where(x => x.EndedAt != null && x.EndedAt >= cutoff && x.StopRequested)
+            .Select(x => x.TunnelId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        foreach (var recentId in recentlyEndedIds)
+        {
+            recentlyOwnedTunnels.Add(recentId);
+        }
 
         var ids = await db.Tunnels
             .Where(x => x.DesiredState == TunnelDesiredState.Running && x.DeletedAt == null && !x.IsHidden)
@@ -301,7 +331,17 @@ public sealed class TunnelProcessSupervisor(
             .ToListAsync(cancellationToken);
         foreach (var id in ids)
         {
-            try { await StartAsync(id, cancellationToken); }
+            try
+            {
+                ResetCircuitBreaker(id);
+                if (recentlyOwnedTunnels.Contains(id))
+                {
+                    var circuit = _circuitBreakers.GetOrAdd(id, _ => new TunnelCircuitBreakerState());
+                    circuit.RecentLocalShutdownAt = now;
+                    circuit.OnlineConflictRetries = 0;
+                }
+                await StartCoreAsync(id, isAutoRetry: false, cancellationToken);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning(ex, "恢复隧道 {TunnelId} 失败", id); }
         }
     }
@@ -310,22 +350,78 @@ public sealed class TunnelProcessSupervisor(
     {
         if (!_processes.TryGetValue(tunnelId, out var managed)) return;
         managed.StopRequested = true;
-        try
-        {
-            if (!managed.Process.HasExited) managed.Process.Kill(true);
-            await managed.Process.WaitForExitAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
+        await TerminateProcessGracefullyAsync(managed.Process, GracefulStopTimeout, cancellationToken);
 
         await using var db = await dbContextFactory.CreateDbContextAsync(CancellationToken.None);
-        var tunnel = await db.Tunnels.SingleOrDefaultAsync(x => x.Id == tunnelId, CancellationToken.None);
+        var tunnel = await db.Tunnels
+            .Include(x => x.ProviderAccount)
+            .SingleOrDefaultAsync(x => x.Id == tunnelId, CancellationToken.None);
         if (tunnel is not null)
         {
             tunnel.RuntimeState = TunnelRuntimeState.Stopped;
             tunnel.RuntimeMessage = reason;
             await db.SaveChangesAsync(CancellationToken.None);
+
+            // This instance owns the process we just stopped, so releasing its remote
+            // session is safe in multi-instance setups and speeds up container restarts.
+            var provider = providerFactory.Get(tunnel.ProviderAccount.ProviderType);
+            if (provider.Capabilities.SupportsKick && tunnel.ProviderAccount.Enabled)
+            {
+                try
+                {
+                    using var kickCts = new CancellationTokenSource(ShutdownKickTimeout);
+                    var credentials = credentialProtector.Unprotect(tunnel.ProviderAccount.ProtectedCredentials) with { AccountId = tunnel.ProviderAccount.Id };
+                    await provider.KickTunnelAsync(tunnel.ProviderAccount.ApiBaseUrl, credentials, tunnel.RemoteId, kickCts.Token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogWarning(ex, "应用关闭时为隧道 {TunnelId} 释放远端会话失败，重启后将自动退避重试。", tunnelId);
+                }
+            }
         }
     }
+
+    private static async Task TerminateProcessGracefullyAsync(Process process, TimeSpan gracePeriod, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (process.HasExited) return;
+
+            if (OperatingSystem.IsLinux())
+            {
+                try
+                {
+                    if (LibcKill(process.Id, SigTerm) == 0)
+                    {
+                        using var graceCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        graceCts.CancelAfter(gracePeriod);
+                        try
+                        {
+                            await process.WaitForExitAsync(graceCts.Token);
+                            return;
+                        }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            // Process did not exit within grace period; fall through to Kill.
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException)
+                {
+                    // Fall through to hard kill.
+                }
+            }
+
+            if (!process.HasExited) process.Kill(true);
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { }
+    }
+
+    private const int SigTerm = 15;
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int LibcKill(int pid, int sig);
 
     private async Task MonitorAsync(Guid tunnelId, ManagedProcess managed)
     {
@@ -405,27 +501,57 @@ public sealed class TunnelProcessSupervisor(
             {
                 // Previously ran stably for > 60 seconds
                 circuit.ConsecutiveFailures = 0;
+                circuit.OnlineConflictRetries = 0;
+                circuit.RecentLocalShutdownAt = null;
             }
 
+            var now = DateTimeOffset.UtcNow;
             circuit.ConsecutiveFailures++;
-            circuit.LastFailureTime = DateTimeOffset.UtcNow;
+            circuit.LastFailureTime = now;
 
             if (managed.IsOnlineConflict)
             {
-                circuit.IsTripped = true;
-                circuit.RequiresRemoteKick = false;
-                circuit.TripReason = "远端隧道当前已在其他设备在线运行，已停止自动重试与自动下线以免冲突；如确认需在本机接管，请手动点击「强制下线」后启动，或点击「停止自启」取消本机启动。";
-                if (run is not null)
+                if (ShouldRetryOnlineConflict(circuit, now))
                 {
-                    run.EndedAt = DateTimeOffset.UtcNow;
-                    run.ExitCode = exitCode;
-                    run.StopRequested = false;
-                    run.Summary = circuit.TripReason;
+                    circuit.OnlineConflictRetries++;
+                    circuit.RequiresRemoteKick = false;
+                    circuit.IsTripped = false;
+                    var retryDelaySeconds = GetOnlineConflictRetryDelaySeconds(circuit.OnlineConflictRetries);
+                    circuit.NextRetryTime = now.AddSeconds(retryDelaySeconds);
+                    var conflictRetryMsg = $"远端隧道仍显示在线（可能为本机重启残留会话），将在 {retryDelaySeconds} 秒后第 {circuit.OnlineConflictRetries} 次重试（不会自动下线）。";
+
+                    if (run is not null)
+                    {
+                        run.EndedAt = now;
+                        run.ExitCode = exitCode;
+                        run.StopRequested = false;
+                        run.Summary = conflictRetryMsg;
+                    }
+                    if (tunnel is not null)
+                    {
+                        tunnel.RuntimeState = TunnelRuntimeState.Failed;
+                        tunnel.RuntimeMessage = conflictRetryMsg;
+                    }
+
+                    _ = ScheduleAutoRecoveryAsync(tunnelId, TimeSpan.FromSeconds(retryDelaySeconds));
                 }
-                if (tunnel is not null)
+                else
                 {
-                    tunnel.RuntimeState = TunnelRuntimeState.Failed;
-                    tunnel.RuntimeMessage = circuit.TripReason;
+                    circuit.IsTripped = true;
+                    circuit.RequiresRemoteKick = false;
+                    circuit.TripReason = "远端隧道当前已在其他设备在线运行，已停止自动重试与自动下线以免冲突；如确认需在本机接管，请手动点击「强制下线」后启动，或点击「停止自启」取消本机启动。";
+                    if (run is not null)
+                    {
+                        run.EndedAt = now;
+                        run.ExitCode = exitCode;
+                        run.StopRequested = false;
+                        run.Summary = circuit.TripReason;
+                    }
+                    if (tunnel is not null)
+                    {
+                        tunnel.RuntimeState = TunnelRuntimeState.Failed;
+                        tunnel.RuntimeMessage = circuit.TripReason;
+                    }
                 }
             }
             else if (circuit.ConsecutiveFailures >= 5)
